@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>my 家計簿</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#FFD700">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+<script>tailwind.config={darkMode:'class'}</script>
+<style>
+:root{--nav-h:60px;--mob-h:64px}
+body{font-family:'Noto Sans JP',sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+.tab-content{display:none;animation:fadeIn .2s ease-out}.tab-content.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.nav-item{transition:color .2s;position:relative;cursor:pointer;background:none;border:none;font-family:inherit}
+.nav-item.active{color:#FFD700}
+.nav-item.active::after{content:'';position:absolute;bottom:0;left:20%;right:20%;height:3px;background:#FFD700;border-radius:3px 3px 0 0}
+.nav-item:not(.active){color:#9CA3AF}
+.mobile-nav .nav-item.active::after{left:30%;right:30%;top:0;bottom:auto;border-radius:0 0 3px 3px}
+.card{background:white;border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.dark .card{background:#1f2937}
+.btn-p{background:linear-gradient(135deg,#FFD700,#FFC107);color:#1a1a1a;font-weight:700;border-radius:12px;border:none;cursor:pointer;transition:transform .15s;font-family:inherit}
+.btn-p:active{transform:scale(.97)}
+.btn-s{background:#f3f4f6;color:#374151;font-weight:600;border-radius:12px;border:none;cursor:pointer;font-family:inherit}
+.dark .btn-s{background:#374151;color:#e5e7eb}
+.btn-d{background:#F44336;color:white;font-weight:700;border-radius:12px;border:none;cursor:pointer;font-family:inherit}
+.inp{border:2px solid #e5e7eb;border-radius:10px;padding:10px 14px;font-size:15px;background:white;color:#111;width:100%;box-sizing:border-box;outline:none;transition:border-color .2s;font-family:inherit}
+.inp:focus{border-color:#FFD700;box-shadow:0 0 0 3px rgba(255,215,0,.15)}
+.dark .inp{background:#374151;border-color:#4b5563;color:#fff}
+.spinner{width:36px;height:36px;border:3px solid #f3f3f3;border-top-color:#FFD700;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prog{height:8px;border-radius:4px;background:#e5e7eb;overflow:hidden}
+.prog-fill{height:100%;border-radius:4px;transition:width .4s}
+.dark .prog{background:#374151}
+.ap{color:#4CAF50}.an{color:#F44336}
+.dark .ap{color:#66BB6A}.dark .an{color:#EF5350}
+.modal-bg{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.chip{padding:4px 12px;border-radius:20px;font-size:13px;cursor:pointer;border:1.5px solid #e5e7eb;background:white;transition:all .15s;font-family:inherit}
+.chip.on{background:#FFD700;border-color:#FFD700;color:#1a1a1a;font-weight:700}
+.dark .chip{background:#374151;border-color:#4b5563;color:#e5e7eb}
+.dark .chip.on{background:#FFD700;color:#1a1a1a}
+.stab{padding:8px 16px;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;border:none;background:transparent;color:#6b7280;font-family:inherit}
+.stab.on{background:#FFD700;color:#1a1a1a;font-weight:700}
+.dark .stab{color:#9ca3af}
+.dark .stab.on{background:#FFD700;color:#1a1a1a}
+@media(min-width:769px){
+  .pc-nav{display:flex}.mob-nav{display:none}
+  .main{padding-top:calc(var(--nav-h) + 16px);padding-bottom:24px}
+  .fab{display:none}
+}
+@media(max-width:768px){
+  .pc-nav{display:none}.mob-nav{display:flex}
+  .main{padding-top:12px;padding-bottom:calc(var(--mob-h) + 16px)}
+}
+</style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-white">
+
+<!-- ローディング -->
+<div id="LS" style="position:fixed;inset:0;background:white;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center">
+  <div class="spinner" style="margin-bottom:12px"></div>
+  <p style="color:#9ca3af;font-size:14px">読み込み中...</p>
+</div>
+
+<!-- PC ナビ -->
+<nav class="pc-nav" style="position:fixed;top:0;left:0;right:0;background:white;box-shadow:0 1px 4px rgba(0,0,0,.08);z-index:40;height:60px;align-items:center;padding:0 24px;justify-content:space-between">
+  <div style="display:flex;align-items:center;gap:8px"><span style="font-size:22px">📒</span><span style="font-weight:700;font-size:17px" class="dark:text-white">my 家計簿</span></div>
+  <div style="display:flex;gap:4px">
+    <button class="nav-item active" style="padding:8px 16px;border-radius:8px;font-size:14px;font-weight:500" data-tab="assets" onclick="switchTab('assets')">📊 総資産</button>
+    <button class="nav-item" style="padding:8px 16px;border-radius:8px;font-size:14px;font-weight:500" data-tab="stocks" onclick="switchTab('stocks')">🐷 積立</button>
+    <button class="nav-item" style="padding:8px 16px;border-radius:8px;font-size:14px;font-weight:500" data-tab="income" onclick="switchTab('income')">💴 収入</button>
+    <button class="nav-item" style="padding:8px 16px;border-radius:8px;font-size:14px;font-weight:500" data-tab="expense" onclick="switchTab('expense')">💳 出費</button>
+    <button class="nav-item" style="padding:8px 16px;border-radius:8px;font-size:14px;font-weight:500" data-tab="record" onclick="switchTab('record')">📝 記録</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <button onclick="toggleDark()" style="padding:8px;border-radius:8px;background:none;border:none;cursor:pointer;color:#6b7280" class="dark:text-gray-300"><i class="fas fa-moon" id="darkIcon"></i></button>
+    <span id="userName" style="font-size:13px;color:#6b7280" class="dark:text-gray-300"></span>
+  </div>
+</nav>
+
+<!-- スマホ下部ナビ -->
+<nav class="mob-nav mobile-nav" style="position:fixed;bottom:0;left:0;right:0;background:white;box-shadow:0 -2px 10px rgba(0,0,0,.08);z-index:40;height:64px;align-items:center;justify-content:space-around">
+  <button class="nav-item active" style="flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:500" data-tab="assets" onclick="switchTab('assets')"><i class="fas fa-chart-pie" style="font-size:18px"></i>総資産</button>
+  <button class="nav-item" style="flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:500" data-tab="stocks" onclick="switchTab('stocks')"><i class="fas fa-piggy-bank" style="font-size:18px"></i>積立</button>
+  <button class="nav-item" style="flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:500" data-tab="income" onclick="switchTab('income')"><i class="fas fa-wallet" style="font-size:18px"></i>収入</button>
+  <button class="nav-item" style="flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:500" data-tab="expense" onclick="switchTab('expense')"><i class="fas fa-credit-card" style="font-size:18px"></i>出費</button>
+  <button class="nav-item" style="flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:500" data-tab="record" onclick="switchTab('record')"><i class="fas fa-edit" style="font-size:18px"></i>記録</button>
+</nav>
+
+<main class="main" style="padding-left:16px;padding-right:16px;max-width:960px;margin:0 auto">
+
+<!-- 総資産 -->
+<div id="tab-assets" class="tab-content active">
+  <div class="card" style="padding:24px;text-align:center;margin-bottom:16px">
+    <p style="color:#9ca3af;font-size:13px;margin-bottom:4px">現在の総資産</p>
+    <p style="font-size:36px;font-weight:700" class="dark:text-white" id="totalAssets">¥0</p>
+    <p style="color:#9ca3af;font-size:11px;margin-top:4px">積立口座＋目的貯金＋現金・その他の合計</p>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="card" style="padding:16px"><h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">資産内訳</h3><div style="position:relative;height:200px"><canvas id="pieChart"></canvas></div></div>
+    <div class="card" style="padding:16px"><h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">資産推移</h3><div style="position:relative;height:200px"><canvas id="trendChart"></canvas></div></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <h3 style="font-weight:700" class="dark:text-white">資産一覧</h3>
+      <button class="btn-p" style="padding:8px 14px;font-size:13px;border-radius:10px" onclick="showAssetAddModal()">＋ 現金等を追加</button>
+    </div>
+    <div id="assetList"></div>
+  </div>
+</div>
+
+<!-- 積立 -->
+<div id="tab-stocks" class="tab-content">
+  <div style="display:flex;gap:8px;margin-bottom:16px;background:white;border-radius:12px;padding:8px" class="dark:bg-gray-800">
+    <button class="stab on" id="st-invest" onclick="showSub('invest')" style="flex:1">📈 NISA・投資</button>
+    <button class="stab" id="st-saving" onclick="showSub('saving')" style="flex:1">🐷 目的貯金</button>
+  </div>
+  <!-- 投資 -->
+  <div id="sub-invest">
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">
+        <div><p style="font-size:11px;color:#9ca3af">総評価額</p><p style="font-size:20px;font-weight:700" class="dark:text-white" id="invTotal">¥0</p></div>
+        <div><p style="font-size:11px;color:#9ca3af">総入金額</p><p style="font-size:20px;font-weight:700" class="dark:text-white" id="invCost">¥0</p></div>
+        <div><p style="font-size:11px;color:#9ca3af">含み損益</p><p style="font-size:20px;font-weight:700" id="invProfit">¥0</p></div>
+      </div>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">評価額推移</h3>
+      <div style="position:relative;height:180px"><canvas id="invChart"></canvas></div>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h3 style="font-weight:700" class="dark:text-white">積立口座</h3>
+        <button class="btn-p" style="padding:8px 14px;font-size:13px;border-radius:10px" onclick="showInvModal()">＋ 追加</button>
+      </div>
+      <div id="invList"></div>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <h3 style="font-weight:700;margin-bottom:8px" class="dark:text-white">為替レート</h3>
+      <div id="rateList"></div>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <h3 style="font-weight:700;margin-bottom:4px" class="dark:text-white">Excelエクスポート</h3>
+      <p style="font-size:12px;color:#9ca3af;margin-bottom:10px">入金履歴・損益サマリーをExcelに出力</p>
+      <button class="btn-s" style="width:100%;padding:12px;font-size:14px;border-radius:12px" onclick="exportInvExcel()">📊 Excelを出力</button>
+    </div>
+  </div>
+  <!-- 目的貯金 -->
+  <div id="sub-saving" style="display:none">
+    <div class="card" style="padding:16px;text-align:center;margin-bottom:16px">
+      <p style="font-size:13px;color:#9ca3af;margin-bottom:4px">目的貯金 合計</p>
+      <p style="font-size:30px;font-weight:700" class="dark:text-white" id="savTotal">¥0</p>
+    </div>
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h3 style="font-weight:700" class="dark:text-white">目的貯金一覧</h3>
+        <button class="btn-p" style="padding:8px 14px;font-size:13px;border-radius:10px" onclick="showSavModal()">＋ 追加</button>
+      </div>
+      <div id="savList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 収入 -->
+<div id="tab-income" class="tab-content">
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <button onclick="changeIncM(-1)" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">‹</button>
+      <div style="text-align:center">
+        <button onclick="pickMonth('incM')" style="font-size:17px;font-weight:700;background:none;border:none;cursor:pointer" class="dark:text-white" id="incLabel">2026年5月</button>
+        <input type="month" id="incM" style="opacity:0;position:absolute;width:0;height:0" onchange="setIncM(this.value)">
+      </div>
+      <button onclick="changeIncM(1)" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">›</button>
+    </div>
+    <div style="text-align:center">
+      <p style="font-size:13px;color:#9ca3af">月次収入合計</p>
+      <p style="font-size:30px;font-weight:700" class="dark:text-white" id="incTotal">¥0</p>
+      <p style="font-size:13px;margin-top:4px" id="incMoM"></p>
+    </div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">カテゴリ別収入</h3>
+    <div style="position:relative;height:200px"><canvas id="incBreakChart"></canvas></div>
+    <div id="incLegend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+    <div class="card" style="padding:16px">
+      <h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">収入推移</h3>
+      <div style="position:relative;height:180px"><canvas id="incTrChart"></canvas></div>
+    </div>
+    <div class="card" style="padding:16px">
+      <h3 style="font-weight:700;margin-bottom:8px" class="dark:text-white">積立貯蓄率</h3>
+      <div style="text-align:center;padding:8px 0">
+        <p style="font-size:36px;font-weight:700;color:#FFD700" id="savRateNow">0%</p>
+        <p style="font-size:11px;color:#9ca3af">月収に対する積立額の割合</p>
+      </div>
+      <div style="margin-top:8px;font-size:13px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:#9ca3af">今月</span><span style="font-weight:600" class="dark:text-white" id="savRateCur">0%</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:#9ca3af">3ヶ月平均</span><span style="font-weight:600" class="dark:text-white" id="savRate3m">0%</span></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="color:#9ca3af">6ヶ月平均</span><span style="font-weight:600" class="dark:text-white" id="savRate6m">0%</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9ca3af">12ヶ月平均</span><span style="font-weight:600" class="dark:text-white" id="savRate12m">0%</span></div>
+        <p style="font-size:10px;color:#9ca3af;margin-top:6px">※NISA・投資・目的貯金の月次積立合計から算出</p>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="font-weight:700" class="dark:text-white">年間収入</h3>
+      <select id="incYear" onchange="renderIncYear()" class="inp" style="width:100px;padding:6px 10px;font-size:13px"></select>
+    </div>
+    <div id="incYearView"></div>
+  </div>
+</div>
+
+<!-- 出費 -->
+<div id="tab-expense" class="tab-content">
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <button onclick="changeExpM(-1)" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">‹</button>
+      <div style="text-align:center">
+        <button onclick="pickMonth('expM')" style="font-size:17px;font-weight:700;background:none;border:none;cursor:pointer" class="dark:text-white" id="expLabel">2026年5月</button>
+        <input type="month" id="expM" style="opacity:0;position:absolute;width:0;height:0" onchange="setExpM(this.value)">
+      </div>
+      <button onclick="changeExpM(1)" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">›</button>
+    </div>
+    <div style="text-align:center">
+      <p style="font-size:13px;color:#9ca3af">月次支出合計</p>
+      <p style="font-size:30px;font-weight:700" class="dark:text-white" id="expTotal">¥0</p>
+      <p style="font-size:13px;margin-top:4px" id="expMoM"></p>
+    </div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <h3 style="font-weight:700" class="dark:text-white">カテゴリ別支出</h3>
+      <button onclick="clearChips()" style="font-size:12px;color:#9ca3af;background:none;border:none;cursor:pointer">全表示</button>
+    </div>
+    <div id="catChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+    <div style="position:relative;height:200px"><canvas id="expPieChart"></canvas></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">支出推移</h3>
+    <div style="position:relative;height:200px"><canvas id="expTrChart"></canvas></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <h3 style="font-weight:700" class="dark:text-white">予算管理</h3>
+      <button onclick="showBudgetModal()" style="font-size:13px;color:#ca8a04;background:none;border:none;cursor:pointer;font-weight:600">並替・編集</button>
+    </div>
+    <div id="budgetList"></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="font-weight:700" class="dark:text-white">年間カテゴリ別支出</h3>
+      <select id="expYearCat" onchange="renderExpYearCat()" class="inp" style="width:90px;padding:4px 8px;font-size:12px"></select>
+    </div>
+    <div id="expYearCatView" style="overflow-x:auto"></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <h3 style="font-weight:700;margin-bottom:8px" class="dark:text-white">月次レポート</h3>
+    <div id="monthReport" style="font-size:13px;color:#6b7280" class="dark:text-gray-300"></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <h3 style="font-weight:700" class="dark:text-white">固定費テンプレート</h3>
+      <button class="btn-p" style="padding:6px 12px;font-size:12px;border-radius:8px" onclick="showFixedModal()">＋ 追加</button>
+    </div>
+    <div id="fixedList"></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="font-weight:700" class="dark:text-white">年間支出</h3>
+      <select id="expYear" onchange="renderExpYear()" class="inp" style="width:90px;padding:4px 8px;font-size:12px"></select>
+    </div>
+    <div id="expYearView"></div>
+  </div>
+</div>
+
+<!-- 記録 -->
+<div id="tab-record" class="tab-content">
+  <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:14px;margin-bottom:16px;box-shadow:0 4px 15px rgba(255,193,7,.3)" onclick="showRecModal()">＋ 新規記録を追加</button>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select id="recTypeFilter" onchange="renderRec()" class="inp" style="width:auto;padding:8px 12px;font-size:13px">
+        <option value="">すべて</option><option value="income">収入</option><option value="expense">支出</option>
+      </select>
+      <input type="month" id="recMonthFilter" onchange="renderRec()" class="inp" style="width:auto;padding:8px 12px;font-size:13px">
+      <button onclick="clearRecFilter()" style="font-size:13px;color:#9ca3af;background:none;border:none;cursor:pointer">✕ クリア</button>
+    </div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">記録一覧</h3>
+    <div id="recList"></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <h3 style="font-weight:700;margin-bottom:4px" class="dark:text-white">エクスポート</h3>
+    <p style="font-size:11px;color:#9ca3af;margin-bottom:10px">全体＋電気代・ガス代・水道代・食費のシート別Excel出力</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="btn-s" style="padding:10px;font-size:13px;border-radius:10px" onclick="exportExcel('month')">📊 今月Excel</button>
+      <button class="btn-s" style="padding:10px;font-size:13px;border-radius:10px" onclick="exportExcel('all')">📊 全期間Excel</button>
+      <button class="btn-s" style="padding:10px;font-size:13px;border-radius:10px" onclick="exportCSVFile('month')">📄 今月CSV</button>
+      <button class="btn-s" style="padding:10px;font-size:13px;border-radius:10px" onclick="exportCSVFile('all')">📄 全期間CSV</button>
+    </div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <h3 style="font-weight:700;margin-bottom:12px" class="dark:text-white">設定</h3>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <span class="dark:text-white">ダークモード</span>
+      <button onclick="toggleDark()" style="padding:8px 12px;background:#f3f4f6;border:none;border-radius:8px;cursor:pointer" class="dark:bg-gray-700"><i class="fas fa-moon dark:text-yellow-400" id="darkIcon2"></i></button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <span class="dark:text-white">アカウント削除</span>
+      <button class="btn-d" style="padding:8px 14px;font-size:13px;border-radius:8px" onclick="deleteAcc()">削除</button>
+    </div>
+    <div style="padding-top:12px;border-top:1px solid #f3f4f6;display:flex;gap:16px">
+      <a href="terms.html" target="_blank" style="font-size:12px;color:#9ca3af">利用規約</a>
+      <a href="privacy.html" target="_blank" style="font-size:12px;color:#9ca3af">プライバシーポリシー</a>
+    </div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:32px">
+    <button onclick="doLogout()" style="width:100%;padding:14px;border:2px solid #F44336;color:#F44336;font-weight:700;font-size:15px;border-radius:12px;background:none;cursor:pointer;font-family:inherit">ログアウト</button>
+  </div>
+</div>
+
+</main>
+
+<!-- FAB -->
+<button class="fab btn-p" onclick="showRecModal()" style="position:fixed;bottom:80px;right:16px;width:56px;height:56px;border-radius:50%;font-size:24px;z-index:30;box-shadow:0 4px 20px rgba(255,193,7,.4)">＋</button>
+
+<!-- トースト -->
+<div id="toast" style="position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-20px);padding:12px 24px;border-radius:12px;color:white;font-weight:500;font-size:14px;z-index:100;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap"></div>
+
+<!-- モーダル群 -->
+<!-- 記録モーダル -->
+<div id="mRec" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px;max-height:90vh;overflow-y:auto" class="dark:bg-gray-800 sm:relative sm:max-width-480 sm:margin-auto sm:border-radius-20">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white" id="recModalTitle">記録を追加</h3>
+      <button onclick="closeM('mRec')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <input type="hidden" id="recId">
+    <div style="margin-bottom:14px">
+      <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">種別</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label style="cursor:pointer"><input type="radio" name="recType" value="income" style="display:none" onchange="updateRecCats()"><div class="rec-type-btn" data-val="income" style="text-align:center;padding:12px;border-radius:12px;border:2px solid #e5e7eb;font-size:14px;transition:all .15s" class="dark:text-white dark:border-gray-600">収入</div></label>
+        <label style="cursor:pointer"><input type="radio" name="recType" value="expense" style="display:none" checked onchange="updateRecCats()"><div class="rec-type-btn" data-val="expense" style="text-align:center;padding:12px;border-radius:12px;border:2px solid #e5e7eb;font-size:14px;transition:all .15s" class="dark:text-white dark:border-gray-600">支出</div></label>
+      </div>
+    </div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">日付</label><input type="date" id="recDate" class="inp"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">カテゴリ</label><select id="recCat" class="inp"></select></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">金額</label><div style="display:flex;gap:8px"><input type="number" id="recAmt" class="inp" placeholder="0" min="0" style="flex:1"><select id="recCur" class="inp" style="width:80px;padding:8px">  <option value="JPY">円</option><option value="USD">USD</option><option value="EUR">EUR</option></select></div></div>
+    <div style="margin-bottom:14px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">メモ（任意）</label><input type="text" id="recMemo" class="inp" placeholder="メモ" list="memoSug"><datalist id="memoSug"></datalist></div>
+    <div style="margin-bottom:16px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="recFixed" style="width:18px;height:18px;accent-color:#FFD700"><span style="font-size:13px" class="dark:text-gray-300">固定費として登録</span></label></div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px" onclick="saveRec()">保存</button>
+  </div>
+</div>
+
+<!-- 資産モーダル -->
+<div id="mAsset" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px" class="dark:bg-gray-800">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white" id="assetModalTitle">現金等を追加</h3>
+      <button onclick="closeM('mAsset')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <input type="hidden" id="assetId">
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">名称</label><input type="text" id="assetName" class="inp" placeholder="例：現金・定期預金"></div>
+    <div style="margin-bottom:16px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">金額</label><input type="number" id="assetAmt" class="inp" placeholder="0" min="0"></div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px" onclick="saveAsset()">保存</button>
+  </div>
+</div>
+
+<!-- 積立口座モーダル -->
+<div id="mInv" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px;max-height:90vh;overflow-y:auto" class="dark:bg-gray-800">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white" id="invModalTitle">積立口座を追加</h3>
+      <button onclick="closeM('mInv')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <input type="hidden" id="invId">
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">口座名</label><input type="text" id="invName" class="inp" placeholder="例：楽天NISA"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">種別</label><select id="invType" class="inp"><option value="nisa">NISA</option><option value="stock">株式・投資信託</option><option value="idc">iDeCo</option><option value="crypto">仮想通貨</option><option value="other">その他投資</option></select></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">月次積立額</label><input type="number" id="invMonthly" class="inp" placeholder="例：50000" min="0"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">現在の評価額</label><input type="number" id="invCurVal" class="inp" placeholder="0" min="0"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">総入金額（累計）</label><input type="number" id="invDeposit" class="inp" placeholder="0" min="0"></div>
+    <div style="margin-bottom:16px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">通貨</label><select id="invCur" class="inp"><option value="JPY">JPY</option><option value="USD">USD</option><option value="EUR">EUR</option></select></div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px" onclick="saveInv()">保存</button>
+  </div>
+</div>
+
+<!-- 入金・引出モーダル -->
+<div id="mDep" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px" class="dark:bg-gray-800">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white" id="depTitle">入金を記録</h3>
+      <button onclick="closeM('mDep')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <input type="hidden" id="depStockId">
+    <div style="margin-bottom:12px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label style="cursor:pointer"><input type="radio" name="depType" value="deposit" style="display:none" checked><div class="dep-btn" data-val="deposit" style="text-align:center;padding:10px;border-radius:10px;border:2px solid #e5e7eb;font-size:13px" class="dark:text-white dark:border-gray-600">💰 入金・積立</div></label>
+        <label style="cursor:pointer"><input type="radio" name="depType" value="withdraw" style="display:none"><div class="dep-btn" data-val="withdraw" style="text-align:center;padding:10px;border-radius:10px;border:2px solid #e5e7eb;font-size:13px" class="dark:text-white dark:border-gray-600">💸 引き出し</div></label>
+      </div>
+    </div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">日付</label><input type="date" id="depDate" class="inp"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">金額</label><input type="number" id="depAmt" class="inp" placeholder="0" min="0"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">入金後の評価額</label><input type="number" id="depNewVal" class="inp" placeholder="0" min="0"></div>
+    <div style="margin-bottom:16px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">メモ（任意）</label><input type="text" id="depMemo" class="inp" placeholder="例：ボーナス追加入金"></div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px" onclick="saveDep()">保存</button>
+  </div>
+</div>
+
+<!-- 目的貯金モーダル -->
+<div id="mSav" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px" class="dark:bg-gray-800">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white" id="savModalTitle">目的貯金を追加</h3>
+      <button onclick="closeM('mSav')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <input type="hidden" id="savId">
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">目的名</label><input type="text" id="savName" class="inp" placeholder="例：結婚資金"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">目標金額</label><input type="number" id="savTarget" class="inp" placeholder="例：1000000" min="0"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">現在の貯金額</label><input type="number" id="savCur" class="inp" placeholder="0" min="0"></div>
+    <div style="margin-bottom:16px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">月次積立額</label><input type="number" id="savMonthly" class="inp" placeholder="例：20000" min="0"></div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px" onclick="saveSav()">保存</button>
+  </div>
+</div>
+
+<!-- 予算モーダル -->
+<div id="mBudget" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px;max-height:90vh;overflow-y:auto" class="dark:bg-gray-800">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white">予算カテゴリ管理</h3>
+      <button onclick="closeM('mBudget')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <p style="font-size:11px;color:#9ca3af;margin-bottom:12px">カテゴリの追加・削除・予算額の変更ができます</p>
+    <div id="budgetEditList"></div>
+    <div style="padding-top:12px;border-top:1px solid #f3f4f6;margin-top:8px">
+      <p style="font-size:13px;font-weight:600;margin-bottom:8px" class="dark:text-white">カテゴリを追加</p>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="newCatName" class="inp" style="flex:1;padding:8px 12px;font-size:13px" placeholder="カテゴリ名">
+        <input type="number" id="newCatLimit" class="inp" style="width:90px;padding:8px;font-size:13px" placeholder="予算額">
+        <button class="btn-p" style="padding:8px 14px;font-size:13px;border-radius:8px;flex-shrink:0" onclick="addBudgetCat()">追加</button>
+      </div>
+    </div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px;margin-top:12px" onclick="saveBudgets()">保存する</button>
+  </div>
+</div>
+
+<!-- 固定費モーダル -->
+<div id="mFixed" style="display:none;position:fixed;inset:0;z-index:60" class="modal-bg">
+  <div style="position:absolute;bottom:0;left:0;right:0;background:white;border-radius:20px 20px 0 0;padding:24px" class="dark:bg-gray-800">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <h3 style="font-weight:700;font-size:18px" class="dark:text-white">固定費テンプレート追加</h3>
+      <button onclick="closeM('mFixed')" style="padding:8px;background:none;border:none;cursor:pointer;font-size:18px" class="dark:text-white">✕</button>
+    </div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">名称</label><input type="text" id="fixedName" class="inp" placeholder="例：家賃"></div>
+    <div style="margin-bottom:12px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">カテゴリ</label><select id="fixedCat" class="inp"></select></div>
+    <div style="margin-bottom:16px"><label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">金額</label><input type="number" id="fixedAmt" class="inp" placeholder="0" min="0"></div>
+    <button class="btn-p" style="width:100%;padding:14px;font-size:16px;border-radius:12px" onclick="saveFixed()">追加</button>
+  </div>
+</div>
+
+<!-- 確認ダイアログ -->
+<div id="mConfirm" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:80;display:none;align-items:center;justify-content:center;padding:16px">
+  <div style="background:white;border-radius:20px;padding:24px;max-width:320px;width:100%" class="dark:bg-gray-800">
+    <p style="text-align:center;margin-bottom:20px;font-size:16px;line-height:1.6" class="dark:text-white" id="confirmMsg"></p>
+    <div style="display:flex;gap:12px">
+      <button id="confirmNo" style="flex:1;padding:12px;border-radius:12px;border:2px solid #e5e7eb;background:none;cursor:pointer;font-weight:600;font-family:inherit" class="dark:border-gray-600 dark:text-gray-300">いいえ</button>
+      <button id="confirmYes" style="flex:1;padding:12px;border-radius:12px;background:#F44336;color:white;border:none;cursor:pointer;font-weight:700;font-family:inherit">はい</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// DB (localStorage)
+// ================================================================
+const SK='my-kakeibo_session', SK2='my-kakeibo_settings', DK='my-kakeibo_db';
+const CC=['#FFD700','#FF6B35','#4CAF50','#2196F3','#9C27B0','#FF5722','#00BCD4','#E91E63','#795548','#607D8B','#3F51B5','#CDDC39','#009688','#FFC107','#FF9800'];
+const IC={'給与':'#4CAF50','ボーナス':'#FFD700','副業':'#2196F3','臨時収入':'#FF69B4','投資収入':'#9C27B0','その他収入':'#78909C'};
+
+function ldb(){try{return JSON.parse(localStorage.getItem(DK)||'{}')}catch{return{}}}
+function sdb(d){localStorage.setItem(DK,JSON.stringify(d))}
+function gtbl(t){const d=ldb();if(!d[t])d[t]=[];return d[t]}
+function stbl(t,r){const d=ldb();d[t]=r;sdb(d)}
+function nid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function dbGet(t){return gtbl(t)}
+function dbAdd(t,data){const r=gtbl(t);const n={...data,id:nid()};r.push(n);stbl(t,r);return n}
+function dbUpd(t,id,data){const r=gtbl(t);const i=r.findIndex(x=>x.id===id);if(i>-1){r[i]={...data,id};stbl(t,r);}return r[i]}
+function dbDel(t,id){stbl(t,gtbl(t).filter(r=>r.id!==id))}
+
+// ================================================================
+// セッション・設定
+// ================================================================
+function getUser(){try{const s=localStorage.getItem(SK)||sessionStorage.getItem(SK);return s?JSON.parse(s):null}catch{return null}}
+function isLogin(){return!!getUser()}
+function clearSess(){localStorage.removeItem(SK);sessionStorage.removeItem(SK)}
+function getSets(){try{return JSON.parse(localStorage.getItem(SK2)||'{}')}catch{return{}}}
+function saveSets(p){localStorage.setItem(SK2,JSON.stringify({...getSets(),...p}))}
+
+// ================================================================
+// 書式
+// ================================================================
+function yen(v){return '¥'+Math.round(Number(v)||0).toLocaleString('ja-JP')}
+function ymStr(d){const dt=d||new Date();return dt.getFullYear()+'-'+(dt.getMonth()+1).toString().padStart(2,'0')}
+function ymLabel(ym){if(!ym)return'';const[y,m]=ym.split('-');return y+'年'+Number(m)+'月'}
+function fmtDate(s){if(!s)return'';const d=new Date(s);if(isNaN(d))return s;return d.getFullYear()+'/'+(d.getMonth()+1).toString().padStart(2,'0')+'/'+d.getDate().toString().padStart(2,'0')}
+function addM(ym,n){const[y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+(d.getMonth()+1).toString().padStart(2,'0')}
+function mList(n=12){const r=[],now=new Date();for(let i=n-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);r.push(d.getFullYear()+'-'+(d.getMonth()+1).toString().padStart(2,'0'))}return r}
+function cc(i){return CC[i%CC.length]}
+function smartY(v){if(v===0)return'¥0';const a=Math.abs(v);if(a>=1e8)return'¥'+(v/1e8).toFixed(1)+'億';if(a>=1e4)return'¥'+(v/1e4).toFixed(a>=1e5?0:1)+'万';if(a>=1e3)return'¥'+(v/1e3).toFixed(1)+'千';return'¥'+Math.round(v).toLocaleString()}
+
+// ================================================================
+// UI
+// ================================================================
+function toast(msg,type='info'){
+  const t=document.getElementById('toast');
+  const c={info:'#1f2937',success:'#16a34a',error:'#dc2626',warning:'#d97706'};
+  t.style.background=c[type]||c.info;t.textContent=msg;
+  t.style.opacity='1';t.style.transform='translateX(-50%) translateY(0)';t.style.pointerEvents='auto';
+  clearTimeout(t._t);t._t=setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(-50%) translateY(-20px)';t.style.pointerEvents='none';},3000);
+}
+
+let confirmCb=null;
+function confirm2(msg,cb){
+  const m=document.getElementById('mConfirm');
+  document.getElementById('confirmMsg').textContent=msg;
+  m.style.display='flex';confirmCb=cb;
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('confirmNo').onclick=()=>{document.getElementById('mConfirm').style.display='none';};
+  document.getElementById('confirmYes').onclick=()=>{document.getElementById('mConfirm').style.display='none';if(confirmCb)confirmCb();};
+});
+
+function openM(id){document.getElementById(id).style.display='block';document.body.style.overflow='hidden';}
+function closeM(id){document.getElementById(id).style.display='none';document.body.style.overflow='';}
+function pickMonth(id){const e=document.getElementById(id);if(e.showPicker)e.showPicker();else e.click();}
+
+// ================================================================
+// ダークモード
+// ================================================================
+function initDark(){
+  const s=getSets();
+  if(s.darkMode===true)document.documentElement.classList.add('dark');
+  else if(s.darkMode===false)document.documentElement.classList.remove('dark');
+  else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.classList.add('dark');
+}
+function toggleDark(){
+  const d=document.documentElement.classList.toggle('dark');
+  saveSets({darkMode:d});updateDarkIcon();
+  setTimeout(()=>switchTab(curTab,true),80);
+}
+function updateDarkIcon(){
+  const d=document.documentElement.classList.contains('dark');
+  ['darkIcon','darkIcon2'].forEach(id=>{const e=document.getElementById(id);if(e)e.className=d?'fas fa-sun':'fas fa-moon';});
+}
+
+// ================================================================
+// 認証
+// ================================================================
+function doLogout(){confirm2('本当にログアウトしますか？',()=>{clearSess();toast('ログアウトしました','info');setTimeout(()=>{window.location.href='login.html';},600);});}
+function deleteAcc(){confirm2('アカウントを削除します。全データが失われます。本当に削除しますか？',()=>{
+  const u=getUser();if(!u)return;
+  ['records','assets','stocks','categories','deposits','savings_goals'].forEach(t=>{
+    const rows=dbGet(t).filter(r=>r.user_id===u.id);rows.forEach(r=>dbDel(t,r.id));
+  });
+  const users=dbGet('users');const me=users.find(x=>x.id===u.id);
+  if(me)dbUpd('users',me.id,{...me,deleted:true});
+  clearSess();toast('削除しました','success');setTimeout(()=>{window.location.href='login.html';},800);
+});}
+
+// ================================================================
+// アプリ状態
+// ================================================================
+let curTab='assets';
+let incYM=ymStr(), expYM=ymStr();
+let C={};
+let activeCats=new Set();
+let D={records:[],assets:[],stocks:[],cats:[],deposits:[],savGoals:[],rates:{USD:150,EUR:162}};
+
+function loadData(){
+  const u=getUser();if(!u)return;
+  D.records=dbGet('records').filter(r=>r.user_id===u.id);
+  D.assets=dbGet('assets').filter(r=>r.user_id===u.id);
+  D.stocks=dbGet('stocks').filter(r=>r.user_id===u.id);
+  D.cats=dbGet('categories').filter(r=>r.user_id===u.id);
+  D.deposits=dbGet('deposits').filter(r=>r.user_id===u.id);
+  D.savGoals=dbGet('savings_goals').filter(r=>r.user_id===u.id);
+  const rates=dbGet('exchange_rates');rates.forEach(r=>{D.rates[r.from_currency]=r.rate;});
+}
+function getCats(type){return D.cats.filter(c=>c.type===type).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));}
+function getInvRate(s){return s.currency==='JPY'?1:(D.rates[s.currency]||1);}
+
+// ================================================================
+// 初期化
+// ================================================================
+function initApp(){
+  // ローディング消去タイマー（エラーでも必ず消える）
+  function hideLS(){const e=document.getElementById('LS');if(e){e.style.opacity='0';setTimeout(()=>{if(e.parentNode)e.parentNode.removeChild(e);},300);}}
+  setTimeout(hideLS,8000);
+
+  if(!isLogin()){window.location.href='login.html';return;}
+  const u=getUser();
+  const ne=document.getElementById('userName');if(ne)ne.textContent=u.username||'';
+
+  initYearSels();
+  document.getElementById('recMonthFilter').value=ymStr();
+
+  try{loadData();}catch(e){console.error('loadData error:',e);}
+
+  switchTab('assets');
+  if(new Date().getDate()===1)toast('月初です。資産・収入を更新してください','warning');
+
+  setTimeout(hideLS,300);
+}
+
+function initYearSels(){
+  const now=new Date().getFullYear();
+  const opts=Array.from({length:6},(_,i)=>{const y=now-3+i;return'<option value="'+y+'"'+(y===now?' selected':'')+'>'+y+'年</option>';}).join('');
+  ['incYear','expYear','expYearCat'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=opts;});
+}
+
+// ================================================================
+// タブ切替
+// ================================================================
+function switchTab(tab,noScroll=false){
+  curTab=tab;
+  document.querySelectorAll('.tab-content').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(e=>e.classList.toggle('active',e.dataset.tab===tab));
+  const tc=document.getElementById('tab-'+tab);if(tc)tc.classList.add('active');
+  Object.values(C).forEach(ch=>{try{if(ch&&ch.destroy)ch.destroy();}catch{}});C={};
+  if(tab==='assets')renderAssets();
+  if(tab==='stocks')renderInvest();
+  if(tab==='income')renderIncome();
+  if(tab==='expense')renderExpense();
+  if(tab==='record')renderRec();
+  if(!noScroll)window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function showSub(sub){
+  ['invest','saving'].forEach(s=>{
+    document.getElementById('sub-'+s).style.display=s===sub?'block':'none';
+    document.getElementById('st-'+s).className='stab'+(s===sub?' on':'');
+  });
+  if(sub==='saving')renderSavings();
+}
+
+// ================================================================
+// 総資産
+// ================================================================
+function renderAssets(){
+  const stocksTotal=D.stocks.reduce((s,x)=>s+(Number(x.current_value)||0)*getInvRate(x),0);
+  const savTotal=D.savGoals.reduce((s,g)=>s+(Number(g.current_amount)||0),0);
+  const cashTotal=D.assets.reduce((s,a)=>s+(Number(a.amount)||0),0);
+  const total=stocksTotal+savTotal+cashTotal;
+  document.getElementById('totalAssets').textContent=yen(total);
+  renderAssetPie(stocksTotal,savTotal);
+  renderAssetTrend(total);
+  renderAssetList(stocksTotal,savTotal);
+}
+
+function renderAssetPie(stocksTotal,savTotal){
+  if(C.pie){try{C.pie.destroy();}catch{}}
+  const ctx=document.getElementById('pieChart');if(!ctx)return;
+  const labels=[],data=[];
+  D.stocks.forEach(s=>{const v=(Number(s.current_value)||0)*getInvRate(s);if(v>0){labels.push(s.name);data.push(v);}});
+  D.savGoals.forEach(g=>{const v=Number(g.current_amount)||0;if(v>0){labels.push(g.name);data.push(v);}});
+  D.assets.forEach(a=>{const v=Number(a.amount)||0;if(v>0){labels.push(a.name);data.push(v);}});
+  if(data.length===0){labels.push('データなし');data.push(1);}
+  C.pie=new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:labels.map((_,i)=>cc(i)),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:8,font:{size:11}}}}}});
+}
+
+function renderAssetTrend(total){
+  if(C.assTr){try{C.assTr.destroy();}catch{}}
+  const ctx=document.getElementById('trendChart');if(!ctx)return;
+  const labels=mList(12);
+  C.assTr=new Chart(ctx,{type:'line',data:{labels:labels.map(l=>l.split('-')[1]+'月'),datasets:[{data:labels.map(()=>total),borderColor:'#FFD700',backgroundColor:'rgba(255,215,0,.1)',fill:true,tension:.4,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:smartY}}}}});
+}
+
+function renderAssetList(stocksTotal,savTotal){
+  const el=document.getElementById('assetList');if(!el)return;
+  const tMap={nisa:'NISA',stock:'株式・投信',idc:'iDeCo',crypto:'仮想通貨',other:'その他投資'};
+  let h='';
+  if(D.stocks.length>0){
+    h+='<p style="font-size:11px;font-weight:700;color:#9ca3af;margin-bottom:8px;margin-top:4px">📈 積立口座（自動反映）</p>';
+    D.stocks.forEach(s=>{
+      const v=(Number(s.current_value)||0)*getInvRate(s);
+      h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:#eff6ff;border-radius:12px;margin-bottom:8px" class="dark:bg-blue-900/20">'
+        +'<div style="display:flex;align-items:center;gap:10px"><div style="width:10px;height:10px;border-radius:50%;background:#60a5fa"></div>'
+        +'<div><p style="font-weight:600;font-size:14px" class="dark:text-white">'+s.name+'</p><p style="font-size:11px;color:#9ca3af">'+(tMap[s.asset_type]||s.asset_type)+'・積立タブで管理</p></div></div>'
+        +'<span style="font-weight:700;font-size:14px" class="dark:text-white">'+yen(v)+'</span></div>';
+    });
+  }
+  if(D.savGoals.length>0){
+    h+='<p style="font-size:11px;font-weight:700;color:#9ca3af;margin-bottom:8px;margin-top:12px">🐷 目的貯金（自動反映）</p>';
+    D.savGoals.forEach(g=>{
+      h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:#f0fdf4;border-radius:12px;margin-bottom:8px" class="dark:bg-green-900/20">'
+        +'<div style="display:flex;align-items:center;gap:10px"><div style="width:10px;height:10px;border-radius:50%;background:#4ade80"></div>'
+        +'<div><p style="font-weight:600;font-size:14px" class="dark:text-white">'+g.name+'</p><p style="font-size:11px;color:#9ca3af">目的貯金・積立タブで管理</p></div></div>'
+        +'<span style="font-weight:700;font-size:14px" class="dark:text-white">'+yen(g.current_amount||0)+'</span></div>';
+    });
+  }
+  h+='<p style="font-size:11px;font-weight:700;color:#9ca3af;margin-bottom:8px;margin-top:12px">💴 現金・その他（手動入力）</p>';
+  if(D.assets.length===0){h+='<p style="font-size:13px;color:#9ca3af;padding:8px 0">「現金等を追加」ボタンから追加してください</p>';}
+  D.assets.forEach(a=>{
+    h+='<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:#fefce8;border-radius:12px;margin-bottom:8px" class="dark:bg-yellow-900/20">'
+      +'<div style="display:flex;align-items:center;gap:10px"><div style="width:10px;height:10px;border-radius:50%;background:#FFD700"></div>'
+      +'<p style="font-weight:600;font-size:14px" class="dark:text-white">'+a.name+'</p></div>'
+      +'<div style="display:flex;align-items:center;gap:8px">'
+      +'<span style="font-weight:700;font-size:14px" class="dark:text-white">'+yen(a.amount||0)+'</span>'
+      +'<button onclick="editAssetM(\''+a.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">✏️</button>'
+      +(!a.is_locked?'<button onclick="delAsset(\''+a.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">🗑️</button>':'')
+      +'</div></div>';
+  });
+  el.innerHTML=h;
+}
+
+function showAssetAddModal(){
+  document.getElementById('assetId').value='';
+  document.getElementById('assetName').value='';
+  document.getElementById('assetAmt').value='';
+  document.getElementById('assetModalTitle').textContent='現金等を追加';
+  openM('mAsset');
+}
+function editAssetM(id){
+  const a=D.assets.find(x=>x.id===id);if(!a)return;
+  document.getElementById('assetId').value=a.id;
+  document.getElementById('assetName').value=a.name;
+  document.getElementById('assetAmt').value=a.amount||0;
+  document.getElementById('assetModalTitle').textContent=a.name+'を編集';
+  openM('mAsset');
+}
+function saveAsset(){
+  const u=getUser();
+  const id=document.getElementById('assetId').value;
+  const name=document.getElementById('assetName').value.trim();
+  const amt=Number(document.getElementById('assetAmt').value)||0;
+  if(!name){toast('名称を入力してください','warning');return;}
+  if(id){const ex=D.assets.find(x=>x.id===id);dbUpd('assets',id,{...ex,name,amount:amt});}
+  else{dbAdd('assets',{user_id:u.id,name,amount:amt,is_locked:false,is_cash:true});}
+  loadData();renderAssets();closeM('mAsset');toast('保存しました','success');
+}
+function delAsset(id){
+  const a=D.assets.find(x=>x.id===id);
+  if(a&&a.is_locked){toast('この項目は削除できません','warning');return;}
+  confirm2('この資産を削除しますか？',()=>{dbDel('assets',id);loadData();renderAssets();toast('削除しました','success');});
+}
+
+// ================================================================
+// 積立（投資）
+// ================================================================
+function renderInvest(){
+  const stocks=D.stocks;
+  let tv=0,tc=0;
+  stocks.forEach(s=>{const r=getInvRate(s);tv+=(Number(s.current_value)||0)*r;tc+=(Number(s.total_deposit)||0)*r;});
+  const tp=tv-tc;
+  document.getElementById('invTotal').textContent=yen(tv);
+  document.getElementById('invCost').textContent=yen(tc);
+  const pe=document.getElementById('invProfit');
+  pe.textContent=(tp>=0?'+':'')+yen(Math.abs(tp));
+  pe.className=tp>=0?'ap':'an';
+  renderInvList(stocks);
+  renderInvChart(tv);
+  renderRateList();
+}
+
+function renderInvList(stocks){
+  const el=document.getElementById('invList');if(!el)return;
+  const tMap={nisa:'NISA',stock:'株式・投信',idc:'iDeCo',crypto:'仮想通貨',other:'その他投資'};
+  if(stocks.length===0){el.innerHTML='<p style="text-align:center;color:#9ca3af;padding:16px">積立口座がありません</p>';return;}
+  el.innerHTML=stocks.map(s=>{
+    const r=getInvRate(s);
+    const v=(Number(s.current_value)||0)*r,c=(Number(s.total_deposit)||0)*r;
+    const p=v-c,pr=c>0?((p/c)*100).toFixed(1):0;
+    const pc=p>=0?'ap':'an';
+    const deps=D.deposits.filter(d=>d.stock_id===s.id).sort((a,b)=>new Date(b.date)-new Date(a.date));
+    const hist=deps.length===0?'<p style="font-size:12px;color:#9ca3af;padding:8px 0;text-align:center">入金履歴なし</p>':
+      deps.slice(0,5).map(d=>{
+        const iw=d.dep_type==='withdraw';
+        return'<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f3f4f6">'
+          +'<div style="display:flex;align-items:center;gap:8px">'
+          +'<span style="font-size:11px;padding:2px 8px;border-radius:20px;'+(iw?'background:#fee2e2;color:#dc2626':'background:#dcfce7;color:#16a34a')+'">'+( iw?'引出':'入金')+'</span>'
+          +'<span style="font-size:11px;color:#9ca3af">'+fmtDate(d.date)+'</span>'
+          +'</div>'
+          +'<span style="font-size:13px;font-weight:600;'+(iw?'color:#dc2626':'color:#16a34a')+'">'+(iw?'-':'+')+yen(d.amount)+'</span>'
+          +'</div>';
+      }).join('');
+    return'<div style="border:1px solid #f3f4f6;border-radius:16px;overflow:hidden;margin-bottom:16px" class="dark:border-gray-700">'
+      +'<div style="padding:16px;background:white" class="dark:bg-gray-700">'
+      +'<div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:12px">'
+      +'<div><p style="font-weight:700;font-size:15px" class="dark:text-white">'+s.name+'</p>'
+      +'<span style="font-size:11px;padding:2px 8px;border-radius:20px;background:#fef9c3;color:#92400e">'+( tMap[s.asset_type]||s.asset_type)+'</span>'
+      +(s.monthly_amount?'<span style="font-size:11px;color:#9ca3af;margin-left:6px">月'+yen(s.monthly_amount)+'積立</span>':'')
+      +'</div>'
+      +'<div style="display:flex;gap:4px">'
+      +'<button onclick="showDepModal(\''+s.id+'\')" class="btn-p" style="padding:6px 10px;font-size:12px;border-radius:8px">入金/引出</button>'
+      +'<button onclick="editInvM(\''+s.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">✏️</button>'
+      +'<button onclick="delInv(\''+s.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">🗑️</button>'
+      +'</div></div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">'
+      +'<div><p style="font-size:11px;color:#9ca3af">評価額</p><p style="font-weight:700;font-size:14px" class="dark:text-white">'+yen(v)+'</p></div>'
+      +'<div><p style="font-size:11px;color:#9ca3af">入金累計</p><p style="font-weight:700;font-size:14px" class="dark:text-white">'+yen(c)+'</p></div>'
+      +'<div><p style="font-size:11px;color:#9ca3af">損益</p><p style="font-weight:700;font-size:14px" class="'+pc+'">'+(p>=0?'+':'')+yen(Math.abs(p))+'<br><span style="font-size:10px">'+(p>=0?'+':'')+pr+'%</span></p></div>'
+      +'</div></div>'
+      +'<div style="padding:12px 16px;background:#f9fafb" class="dark:bg-gray-800">'
+      +'<p style="font-size:11px;font-weight:700;color:#9ca3af;margin-bottom:6px">入金・引出履歴（直近5件）</p>'
+      +hist+'</div></div>';
+  }).join('');
+}
+
+function renderInvChart(total){
+  if(C.inv){try{C.inv.destroy();}catch{}}
+  const ctx=document.getElementById('invChart');if(!ctx)return;
+  const labels=mList(12);
+  C.inv=new Chart(ctx,{type:'line',data:{labels:labels.map(l=>l.split('-')[1]+'月'),datasets:[{data:labels.map(()=>total),borderColor:'#2196F3',backgroundColor:'rgba(33,150,243,.1)',fill:true,tension:.4,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:smartY}}}}});
+}
+
+function renderRateList(){
+  const el=document.getElementById('rateList');if(!el)return;
+  el.innerHTML=['USD','EUR'].map(c=>'<div style="display:flex;align-items:center;justify-content:space-between;padding:8px;background:#f9fafb;border-radius:8px;margin-bottom:6px" class="dark:bg-gray-700"><span style="font-weight:600" class="dark:text-white">'+c+'/JPY</span><input type="number" value="'+(D.rates[c]||0)+'" onchange="updateRate(\''+c+'\',this.value)" class="inp" style="width:90px;padding:6px 10px;text-align:right"></div>').join('');
+}
+function updateRate(cur,val){
+  D.rates[cur]=Number(val)||1;
+  const rates=dbGet('exchange_rates');const ex=rates.find(x=>x.from_currency===cur&&x.to_currency==='JPY');
+  if(ex)dbUpd('exchange_rates',ex.id,{...ex,rate:Number(val)});
+  else dbAdd('exchange_rates',{from_currency:cur,to_currency:'JPY',rate:Number(val)});
+  renderInvest();toast('為替レートを更新しました','success');
+}
+
+function showInvModal(){
+  ['invId','invName','invMonthly','invCurVal','invDeposit'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  document.getElementById('invType').value='nisa';document.getElementById('invCur').value='JPY';
+  document.getElementById('invModalTitle').textContent='積立口座を追加';openM('mInv');
+}
+function editInvM(id){
+  const s=D.stocks.find(x=>x.id===id);if(!s)return;
+  document.getElementById('invId').value=s.id;document.getElementById('invName').value=s.name;
+  document.getElementById('invType').value=s.asset_type||'nisa';
+  document.getElementById('invMonthly').value=s.monthly_amount||'';
+  document.getElementById('invCurVal').value=s.current_value||0;
+  document.getElementById('invDeposit').value=s.total_deposit||0;
+  document.getElementById('invCur').value=s.currency||'JPY';
+  document.getElementById('invModalTitle').textContent=s.name+'を編集';openM('mInv');
+}
+function saveInv(){
+  const u=getUser();const id=document.getElementById('invId').value;
+  const data={user_id:u.id,name:document.getElementById('invName').value.trim(),asset_type:document.getElementById('invType').value,
+    monthly_amount:Number(document.getElementById('invMonthly').value)||0,
+    current_value:Number(document.getElementById('invCurVal').value)||0,
+    total_deposit:Number(document.getElementById('invDeposit').value)||0,
+    currency:document.getElementById('invCur').value};
+  if(!data.name){toast('口座名を入力してください','warning');return;}
+  if(id)dbUpd('stocks',id,{...data,id});else dbAdd('stocks',data);
+  loadData();renderInvest();renderAssets();closeM('mInv');toast('保存しました','success');
+}
+function delInv(id){confirm2('この積立口座を削除しますか？',()=>{dbDel('stocks',id);loadData();renderInvest();renderAssets();toast('削除しました','success');});}
+
+function showDepModal(stockId){
+  const s=D.stocks.find(x=>x.id===stockId);if(!s)return;
+  document.getElementById('depStockId').value=stockId;
+  document.getElementById('depDate').value=new Date().toISOString().split('T')[0];
+  document.getElementById('depAmt').value='';document.getElementById('depNewVal').value=s.current_value||0;document.getElementById('depMemo').value='';
+  document.getElementById('depTitle').textContent=s.name+' - 入金・引出';
+  document.querySelectorAll('input[name="depType"]')[0].checked=true;
+  updateDepBtns();openM('mDep');
+}
+function updateDepBtns(){
+  const v=document.querySelector('input[name="depType"]:checked')?.value||'deposit';
+  document.querySelectorAll('.dep-btn').forEach(b=>{
+    const sel=b.dataset.val===v;
+    b.style.borderColor=sel?(v==='deposit'?'#16a34a':'#dc2626'):'#e5e7eb';
+    b.style.background=sel?(v==='deposit'?'#dcfce7':'#fee2e2'):'';
+  });
+}
+document.addEventListener('click',e=>{if(e.target.closest('input[name="depType"]'))setTimeout(updateDepBtns,0);});
+
+function saveDep(){
+  const stockId=document.getElementById('depStockId').value;
+  const depType=document.querySelector('input[name="depType"]:checked')?.value||'deposit';
+  const date=document.getElementById('depDate').value;
+  const amount=Number(document.getElementById('depAmt').value)||0;
+  const newVal=Number(document.getElementById('depNewVal').value)||0;
+  const memo=document.getElementById('depMemo').value.trim();
+  if(!amount){toast('金額を入力してください','warning');return;}
+  const u=getUser();const s=D.stocks.find(x=>x.id===stockId);if(!s)return;
+  dbAdd('deposits',{user_id:u.id,stock_id:stockId,dep_type:depType,date,amount,new_value:newVal,memo});
+  const newDep=Math.max(0,(Number(s.total_deposit)||0)+(depType==='deposit'?amount:-amount));
+  dbUpd('stocks',stockId,{...s,current_value:newVal>0?newVal:s.current_value,total_deposit:newDep});
+  loadData();renderInvest();renderAssets();closeM('mDep');toast('記録しました','success');
+}
+
+function exportInvExcel(){
+  if(typeof XLSX==='undefined'){toast('XLSXライブラリが読み込まれていません','error');return;}
+  const wb=XLSX.utils.book_new();
+  const tMap={nisa:'NISA',stock:'株式・投信',idc:'iDeCo',crypto:'仮想通貨',other:'その他投資'};
+  const rows=[['口座名','種別','評価額','入金累計','損益','損益率','月次積立額'],
+    ...D.stocks.map(s=>{const v=Number(s.current_value)||0,c=Number(s.total_deposit)||0,p=v-c;return[s.name,tMap[s.asset_type]||s.asset_type,v,c,p,c>0?((p/c)*100).toFixed(1)+'%':'',s.monthly_amount||0];})];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'サマリー');
+  const drows=[['日付','口座名','種別','金額','評価額','メモ'],
+    ...D.deposits.sort((a,b)=>new Date(b.date)-new Date(a.date)).map(d=>{const s=D.stocks.find(x=>x.id===d.stock_id);return[d.date,s?s.name:'不明',d.dep_type==='deposit'?'入金':'引出',d.amount,d.new_value||'',d.memo||''];})];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(drows),'入金・引出履歴');
+  XLSX.writeFile(wb,'積立データ_'+ymStr()+'.xlsx');toast('Excelを出力しました','success');
+}
+
+// ================================================================
+// 目的貯金
+// ================================================================
+function renderSavings(){
+  const goals=D.savGoals;
+  const total=goals.reduce((s,g)=>s+(Number(g.current_amount)||0),0);
+  document.getElementById('savTotal').textContent=yen(total);
+  const el=document.getElementById('savList');if(!el)return;
+  if(goals.length===0){el.innerHTML='<p style="text-align:center;color:#9ca3af;padding:16px">「追加」から目的貯金を作成してください</p>';return;}
+  el.innerHTML=goals.map(g=>{
+    const cur=Number(g.current_amount)||0,tgt=Number(g.target_amount)||0;
+    const pct=tgt>0?Math.min((cur/tgt)*100,100):0;
+    const monthly=Number(g.monthly_amount)||0;
+    const rem=tgt-cur;const months=monthly>0?Math.ceil(rem/monthly):null;
+    return'<div style="padding:16px;background:#f9fafb;border-radius:16px;margin-bottom:12px" class="dark:bg-gray-700">'
+      +'<div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:8px">'
+      +'<div><p style="font-weight:700;font-size:15px" class="dark:text-white">'+g.name+'</p>'
+      +(monthly?'<p style="font-size:11px;color:#9ca3af">月'+yen(monthly)+'積立</p>':'')+'</div>'
+      +'<div style="display:flex;gap:4px"><button onclick="editSavM(\''+g.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">✏️</button><button onclick="delSav(\''+g.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">🗑️</button></div>'
+      +'</div>'
+      +'<div style="display:flex;align-items:end;justify-content:space-between;margin-bottom:8px">'
+      +'<span style="font-size:24px;font-weight:700" class="dark:text-white">'+yen(cur)+'</span>'
+      +(tgt?'<span style="font-size:13px;color:#9ca3af">目標 '+yen(tgt)+'</span>':'')
+      +'</div>'
+      +(tgt?'<div class="prog" style="margin-bottom:4px"><div class="prog-fill" style="width:'+pct+'%;background:#FFD700"></div></div>'
+        +'<div style="display:flex;justify-content:space-between;font-size:11px;color:#9ca3af"><span>'+pct.toFixed(1)+'%達成</span>'+(months?'<span>あと約'+months+'ヶ月</span>':'')+'</div>':'')
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">'
+      +'<button onclick="addSavAmt(\''+g.id+'\',1)" style="padding:10px;background:#dcfce7;color:#16a34a;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px">＋ 積立</button>'
+      +'<button onclick="addSavAmt(\''+g.id+'\',-1)" style="padding:10px;background:#fee2e2;color:#dc2626;border:none;border-radius:10px;font-weight:700;cursor:pointer;font-size:13px">－ 引出</button>'
+      +'</div></div>';
+  }).join('');
+}
+
+function showSavModal(){
+  ['savId','savName','savTarget','savCur','savMonthly'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  document.getElementById('savModalTitle').textContent='目的貯金を追加';openM('mSav');
+}
+function editSavM(id){
+  const g=D.savGoals.find(x=>x.id===id);if(!g)return;
+  document.getElementById('savId').value=g.id;document.getElementById('savName').value=g.name;
+  document.getElementById('savTarget').value=g.target_amount||'';document.getElementById('savCur').value=g.current_amount||0;
+  document.getElementById('savMonthly').value=g.monthly_amount||'';
+  document.getElementById('savModalTitle').textContent=g.name+'を編集';openM('mSav');
+}
+function saveSav(){
+  const u=getUser();const id=document.getElementById('savId').value;
+  const data={user_id:u.id,name:document.getElementById('savName').value.trim(),
+    target_amount:Number(document.getElementById('savTarget').value)||0,
+    current_amount:Number(document.getElementById('savCur').value)||0,
+    monthly_amount:Number(document.getElementById('savMonthly').value)||0};
+  if(!data.name){toast('名称を入力してください','warning');return;}
+  if(id)dbUpd('savings_goals',id,{...data,id});else dbAdd('savings_goals',data);
+  loadData();renderSavings();renderAssets();closeM('mSav');toast('保存しました','success');
+}
+function addSavAmt(id,sign){
+  const g=D.savGoals.find(x=>x.id===id);if(!g)return;
+  const s=prompt((sign===1?'積立':'引出')+'金額を入力（円）:');
+  const a=Number(s);if(!a||a<=0)return;
+  const n=Math.max(0,(Number(g.current_amount)||0)+sign*a);
+  dbUpd('savings_goals',id,{...g,current_amount:n});
+  loadData();renderSavings();renderAssets();toast('更新しました','success');
+}
+function delSav(id){confirm2('この目的貯金を削除しますか？',()=>{dbDel('savings_goals',id);loadData();renderSavings();renderAssets();toast('削除しました','success');});}
+
+// ================================================================
+// 収入
+// ================================================================
+function renderIncome(){
+  const{year,month}=parseYM(incYM);
+  document.getElementById('incLabel').textContent=year+'年'+month+'月';
+  document.getElementById('incM').value=incYM;
+  const recs=D.records.filter(r=>r.type==='income'&&r.date?.startsWith(incYM)&&!r.is_fixed);
+  const total=recs.reduce((s,r)=>s+(Number(r.amount)||0),0);
+  document.getElementById('incTotal').textContent=yen(total);
+  const prevYM=addM(incYM,-1);
+  const prev=D.records.filter(r=>r.type==='income'&&r.date?.startsWith(prevYM)&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+  const me=document.getElementById('incMoM');
+  if(prev>0){const ch=((total-prev)/prev)*100;me.innerHTML='<span style="color:'+(ch>=0?'#16a34a':'#dc2626');me.innerHTML+='font-weight:600">'+(ch>=0?'↑':'↓')+Math.abs(ch).toFixed(1)+'%</span> <span style="color:#9ca3af">前月比</span>';}
+  else me.innerHTML='';
+  renderIncBreak(recs);renderIncTrend();calcSavRate();renderIncYear();
+}
+
+function parseYM(ym){const[year,month]=ym.split('-').map(Number);return{year,month};}
+
+function renderIncBreak(recs){
+  if(C.incBr){try{C.incBr.destroy();}catch{}}
+  const ctx=document.getElementById('incBreakChart');if(!ctx)return;
+  const ct={};recs.forEach(r=>{ct[r.category]=(ct[r.category]||0)+(Number(r.amount)||0);});
+  const labels=Object.keys(ct),data=labels.map(l=>ct[l]),colors=labels.map(l=>IC[l]||'#78909C');
+  C.incBr=new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:8,font:{size:11}}}}}});
+  const leg=document.getElementById('incLegend');
+  if(leg)leg.innerHTML=labels.map((l,i)=>'<div style="display:flex;align-items:center;gap:4px;font-size:12px"><div style="width:10px;height:10px;border-radius:50%;background:'+colors[i]+'"></div><span class="dark:text-white">'+l+' '+yen(data[i])+'</span></div>').join('');
+}
+
+function renderIncTrend(){
+  if(C.incTr){try{C.incTr.destroy();}catch{}}
+  const ctx=document.getElementById('incTrChart');if(!ctx)return;
+  const labels=mList(12);
+  const cats=getCats('income');
+  const datasets=cats.map((c,i)=>({label:c.name,data:labels.map(ym=>D.records.filter(r=>r.type==='income'&&r.date?.startsWith(ym)&&r.category===c.name).reduce((s,r)=>s+(Number(r.amount)||0),0)),backgroundColor:IC[c.name]||cc(i),borderRadius:4,stack:'i'}));
+  C.incTr=new Chart(ctx,{type:'bar',data:{labels:labels.map(l=>l.split('-')[1]+'月'),datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:smartY}}}}});
+}
+
+function calcSavRate(){
+  const monthlyInv=D.stocks.reduce((s,x)=>s+(Number(x.monthly_amount)||0),0);
+  const monthlySav=D.savGoals.reduce((s,g)=>s+(Number(g.monthly_amount)||0),0);
+  const total=monthlyInv+monthlySav;
+  [1,1,3,6,12].forEach((n,idx)=>{
+    const ids=['savRateNow','savRateCur','savRate3m','savRate6m','savRate12m'];
+    const ml=mList(n);
+    const avgInc=ml.reduce((s,ym)=>s+D.records.filter(r=>r.type==='income'&&r.date?.startsWith(ym)).reduce((ss,r)=>ss+(Number(r.amount)||0),0),0)/n;
+    const rate=avgInc>0?Math.round((total/avgInc)*100):0;
+    const el=document.getElementById(ids[idx]);
+    if(el){el.textContent=rate+'%';el.style.color=rate>=0?'#16a34a':'#dc2626';}
+  });
+}
+
+function changeIncM(d){incYM=addM(incYM,d);renderIncome();}
+function setIncM(v){incYM=v;renderIncome();}
+
+function renderIncYear(){
+  const year=document.getElementById('incYear')?.value;if(!year)return;
+  const el=document.getElementById('incYearView');if(!el)return;
+  let total=0,h='';
+  for(let m=1;m<=12;m++){
+    const ym=year+'-'+m.toString().padStart(2,'0');
+    const amt=D.records.filter(r=>r.type==='income'&&r.date?.startsWith(ym)).reduce((s,r)=>s+(Number(r.amount)||0),0);
+    total+=amt;
+    h+='<div style="display:flex;justify-content:space-between;padding:8px;background:#f9fafb;border-radius:8px;margin-bottom:4px" class="dark:bg-gray-700"><span class="dark:text-white">'+m+'月</span><span style="font-weight:600" class="dark:text-white">'+yen(amt)+'</span></div>';
+  }
+  h+='<div style="display:flex;justify-content:space-between;padding:10px;background:#fef9c3;border-radius:8px;margin-top:4px;font-weight:700"><span class="dark:text-white">年間合計</span><span style="color:#92400e">'+yen(total)+'</span></div>';
+  el.innerHTML=h;
+}
+
+// ================================================================
+// 出費
+// ================================================================
+function renderExpense(){
+  const{year,month}=parseYM(expYM);
+  document.getElementById('expLabel').textContent=year+'年'+month+'月';
+  document.getElementById('expM').value=expYM;
+  const allRecs=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(expYM)&&!r.is_fixed);
+  const total=allRecs.reduce((s,r)=>s+(Number(r.amount)||0),0);
+  document.getElementById('expTotal').textContent=yen(total);
+  const prev=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(addM(expYM,-1))&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+  const me=document.getElementById('expMoM');
+  if(prev>0){const ch=((total-prev)/prev)*100;me.innerHTML='<span style="color:'+(ch>=0?'#dc2626':'#16a34a')+';font-weight:600">'+(ch>=0?'↑':'↓')+Math.abs(ch).toFixed(1)+'%</span> <span style="color:#9ca3af">前月比</span>';}else me.innerHTML='';
+  renderCatChips();renderExpPie(allRecs);renderExpTrend();renderBudgetList();renderMonthReport();renderFixedList();renderExpYear();renderExpYearCat();
+}
+
+function renderCatChips(){
+  const cats=getCats('expense');
+  const el=document.getElementById('catChips');if(!el)return;
+  el.innerHTML=cats.map(c=>'<button class="chip'+(activeCats.has(c.name)?' on':'')+'" onclick="toggleCat(\''+c.name+'\')">'+c.name+'</button>').join('');
+}
+function toggleCat(name){if(activeCats.has(name))activeCats.delete(name);else activeCats.add(name);renderExpense();}
+function clearChips(){activeCats.clear();renderExpense();}
+
+function getFilteredRecs(all){return activeCats.size===0?all:all.filter(r=>activeCats.has(r.category));}
+
+function renderExpPie(all){
+  if(C.expPie){try{C.expPie.destroy();}catch{}}
+  const ctx=document.getElementById('expPieChart');if(!ctx)return;
+  const recs=getFilteredRecs(all);const cats=getCats('expense');
+  const ct={};cats.forEach(c=>ct[c.name]=0);recs.forEach(r=>{ct[r.category]=(ct[r.category]||0)+(Number(r.amount)||0);});
+  const labels=cats.filter(c=>ct[c.name]>0).map(c=>c.name);
+  const data=labels.map(l=>ct[l]),colors=labels.map((_,i)=>cc(i));
+  C.expPie=new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:8,font:{size:11}}}}}});
+}
+
+function renderExpTrend(){
+  if(C.expTr){try{C.expTr.destroy();}catch{}}
+  const ctx=document.getElementById('expTrChart');if(!ctx)return;
+  const labels=mList(12);
+  const cats=activeCats.size>0?[...activeCats]:getCats('expense').map(c=>c.name);
+  const datasets=cats.map((name,i)=>({label:name,data:labels.map(ym=>D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(ym)&&r.category===name&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0)),borderColor:cc(i),backgroundColor:'transparent',tension:.3,pointRadius:3}));
+  C.expTr=new Chart(ctx,{type:'line',data:{labels:labels.map(l=>l.split('-')[1]+'月'),datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:6,font:{size:11}}}},scales:{y:{beginAtZero:true,ticks:{callback:smartY}}}}});
+}
+
+function renderBudgetList(){
+  const cats=getCats('expense');const el=document.getElementById('budgetList');if(!el)return;
+  el.innerHTML=cats.map((cat,i)=>{
+    const used=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(expYM)&&r.category===cat.name&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+    const limit=cat.budget_limit||0;const pct=limit>0?Math.min((used/limit)*100,100):0;
+    const over=limit>0&&used>limit;const bc=over?'#ef4444':pct>=80?'#f59e0b':'#22c55e';
+    return'<div style="padding:12px;background:#f9fafb;border-radius:12px;margin-bottom:8px" class="dark:bg-gray-700">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">'
+      +'<div style="display:flex;align-items:center;gap:8px"><div style="width:10px;height:10px;border-radius:50%;background:'+cc(i)+'"></div>'
+      +'<span style="font-weight:600;font-size:14px" class="dark:text-white">'+cat.name+'</span></div>'
+      +'<div style="display:flex;align-items:center;gap:6px">'
+      +'<span style="font-size:13px" class="dark:text-white">'+yen(used)+' / '+(limit>0?yen(limit):'制限なし')+'</span>'
+      +'<button onclick="quickAdd(\''+cat.name+'\')" style="width:22px;height:22px;border-radius:50%;background:#FFD700;border:none;cursor:pointer;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">+</button>'
+      +'</div></div>'
+      +'<div class="prog"><div class="prog-fill" style="width:'+pct+'%;background:'+bc+'"></div></div>'
+      +(over?'<p style="font-size:11px;color:#ef4444;margin-top:4px;font-weight:700">⚠️ 予算超過</p>':'')
+      +'</div>';
+  }).join('')||'<p style="color:#9ca3af;text-align:center;padding:12px">カテゴリがありません</p>';
+}
+
+function quickAdd(cat){showRecModalWithCat(cat);}
+
+function renderMonthReport(){
+  const prev=addM(expYM,-1);const cats=getCats('expense');const items=[];
+  cats.forEach(c=>{
+    const cur=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(expYM)&&r.category===c.name&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+    const pv=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(prev)&&r.category===c.name&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+    if(pv>0){const ch=((cur-pv)/pv)*100;if(Math.abs(ch)>=10)items.push('<p><b>'+c.name+'</b>が前月比 <span style="color:'+(ch>0?'#dc2626':'#16a34a')+';font-weight:600">'+(ch>0?'↑':'↓')+Math.abs(ch).toFixed(0)+'%</span></p>');}
+  });
+  document.getElementById('monthReport').innerHTML=items.join('')||'<p style="color:#9ca3af">大きな変動はありませんでした</p>';
+}
+
+function renderFixedList(){
+  const fixed=D.records.filter(r=>r.is_fixed&&r.type==='expense');
+  const el=document.getElementById('fixedList');if(!el)return;
+  el.innerHTML=fixed.length===0?'<p style="font-size:13px;color:#9ca3af;text-align:center;padding:8px">固定費テンプレートがありません</p>':
+    fixed.map(r=>'<div style="display:flex;align-items:center;justify-content:space-between;padding:10px;background:#f9fafb;border-radius:10px;margin-bottom:6px" class="dark:bg-gray-700">'
+      +'<div><span style="font-weight:600" class="dark:text-white">'+r.category+'</span><span style="font-size:12px;color:#9ca3af;margin-left:6px">'+( r.memo||'')+'</span></div>'
+      +'<div style="display:flex;align-items:center;gap:6px"><span style="font-weight:700" class="dark:text-white">'+yen(r.amount)+'</span>'
+      +'<button onclick="applyFixed(\''+r.id+'\')" class="btn-p" style="padding:4px 10px;font-size:11px;border-radius:6px">反映</button>'
+      +'<button onclick="delFixed(\''+r.id+'\')" style="padding:4px;background:none;border:none;cursor:pointer;color:#9ca3af">🗑️</button>'
+      +'</div></div>').join('');
+}
+
+function changeExpM(d){expYM=addM(expYM,d);renderExpense();}
+function setExpM(v){expYM=v;renderExpense();}
+
+function renderExpYear(){
+  const year=document.getElementById('expYear')?.value;if(!year)return;
+  const el=document.getElementById('expYearView');if(!el)return;
+  let total=0,h='';
+  for(let m=1;m<=12;m++){
+    const ym=year+'-'+m.toString().padStart(2,'0');
+    const amt=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(ym)&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+    total+=amt;
+    h+='<div style="display:flex;justify-content:space-between;padding:8px;background:#f9fafb;border-radius:8px;margin-bottom:4px" class="dark:bg-gray-700"><span class="dark:text-white">'+m+'月</span><span style="font-weight:600" class="dark:text-white">'+yen(amt)+'</span></div>';
+  }
+  h+='<div style="display:flex;justify-content:space-between;padding:10px;background:#fee2e2;border-radius:8px;margin-top:4px;font-weight:700"><span class="dark:text-white">年間合計</span><span style="color:#dc2626">'+yen(total)+'</span></div>';
+  el.innerHTML=h;
+}
+
+function renderExpYearCat(){
+  const year=document.getElementById('expYearCat')?.value;if(!year)return;
+  const el=document.getElementById('expYearCatView');if(!el)return;
+  const cats=getCats('expense');
+  let h='<table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr style="color:#9ca3af"><th style="text-align:left;padding:4px 2px">カテゴリ</th>';
+  for(let m=1;m<=12;m++)h+='<th style="text-align:right;padding:2px">'+m+'月</th>';
+  h+='<th style="text-align:right;padding:2px 4px">合計</th></tr></thead><tbody>';
+  cats.forEach(cat=>{
+    let catTotal=0;
+    const cells=Array.from({length:12},(_,mi)=>{
+      const ym=year+'-'+(mi+1).toString().padStart(2,'0');
+      const amt=D.records.filter(r=>r.type==='expense'&&r.date?.startsWith(ym)&&r.category===cat.name&&!r.is_fixed).reduce((s,r)=>s+(Number(r.amount)||0),0);
+      catTotal+=amt;return'<td style="text-align:right;padding:2px" class="dark:text-gray-300">'+(amt>0?yen(amt).replace('¥',''):'-')+'</td>';
+    }).join('');
+    h+='<tr style="border-top:1px solid #f3f4f6"><td style="padding:4px 2px;font-weight:600" class="dark:text-white">'+cat.name+'</td>'+cells+'<td style="text-align:right;padding:2px 4px;font-weight:700" class="dark:text-white">'+yen(catTotal)+'</td></tr>';
+  });
+  h+='</tbody></table>';el.innerHTML=h;
+}
+
+function showBudgetModal(){
+  renderBudgetEditList();openM('mBudget');
+}
+function renderBudgetEditList(){
+  const cats=getCats('expense');const el=document.getElementById('budgetEditList');if(!el)return;
+  el.innerHTML=cats.map((cat,i)=>'<div style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #f3f4f6" class="dark:border-gray-700">'
+    +'<span style="font-weight:600;flex:1;font-size:14px" class="dark:text-white">'+cat.name+'</span>'
+    +'<div style="display:flex;align-items:center;gap:4px"><span style="font-size:12px;color:#9ca3af">¥</span>'
+    +'<input type="number" class="bud-inp inp" style="width:90px;padding:6px 10px;font-size:13px" data-id="'+cat.id+'" value="'+(cat.budget_limit||'')+'" placeholder="上限なし">'
+    +'</div>'
+    +'<button onclick="delBudCat(\''+cat.id+'\',\''+cat.name+'\')" style="padding:4px 8px;background:none;border:none;cursor:pointer;color:#9ca3af;font-size:14px">🗑️</button>'
+    +'</div>').join('');
+}
+function addBudgetCat(){
+  const name=document.getElementById('newCatName').value.trim();
+  const limit=Number(document.getElementById('newCatLimit').value)||0;
+  if(!name){toast('名称を入力してください','warning');return;}
+  const u=getUser();const cats=getCats('expense');
+  if(cats.some(c=>c.name===name)){toast('同じ名前が存在します','warning');return;}
+  dbAdd('categories',{user_id:u.id,type:'expense',name,budget_limit:limit,sort_order:cats.length});
+  loadData();renderBudgetEditList();document.getElementById('newCatName').value='';document.getElementById('newCatLimit').value='';
+  toast('追加しました','success');
+}
+function delBudCat(id,name){confirm2('「'+name+'」カテゴリを削除しますか？',()=>{dbDel('categories',id);loadData();renderBudgetEditList();renderExpense();toast('削除しました','success');});}
+function saveBudgets(){
+  document.querySelectorAll('.bud-inp').forEach(inp=>{
+    const id=inp.dataset.id;const cat=D.cats.find(c=>c.id===id);
+    if(cat)dbUpd('categories',id,{...cat,budget_limit:Number(inp.value)||0});
+  });
+  loadData();renderExpense();closeM('mBudget');toast('予算を更新しました','success');
+}
+
+function showFixedModal(){
+  const cats=getCats('expense');
+  document.getElementById('fixedCat').innerHTML=cats.map(c=>'<option value="'+c.name+'">'+c.name+'</option>').join('');
+  document.getElementById('fixedName').value='';document.getElementById('fixedAmt').value='';
+  openM('mFixed');
+}
+function saveFixed(){
+  const u=getUser();
+  const cat=document.getElementById('fixedCat').value;
+  const name=document.getElementById('fixedName').value;
+  const amt=Number(document.getElementById('fixedAmt').value)||0;
+  if(!amt){toast('金額を入力してください','warning');return;}
+  dbAdd('records',{user_id:u.id,date:ymStr()+'-01',type:'expense',category:cat,amount:amt,currency:'JPY',memo:name,is_fixed:true});
+  loadData();renderExpense();closeM('mFixed');toast('追加しました','success');
+}
+function applyFixed(id){
+  const r=D.records.find(x=>x.id===id);if(!r)return;
+  confirm2('今月分の固定費を記録に反映しますか？',()=>{
+    const u=getUser();
+    dbAdd('records',{...r,id:undefined,user_id:u.id,date:ymStr()+'-01',memo:(r.memo||'')+'（固定費）',is_fixed:false});
+    loadData();renderExpense();renderRec();toast('反映しました','success');
+  });
+}
+function delFixed(id){confirm2('削除しますか？',()=>{dbDel('records',id);loadData();renderExpense();toast('削除しました','success');});}
+
+// ================================================================
+// 記録
+// ================================================================
+function renderRec(){
+  const typeF=document.getElementById('recTypeFilter').value;
+  const monthF=document.getElementById('recMonthFilter').value;
+  let recs=D.records.filter(r=>!r.is_fixed);
+  if(typeF)recs=recs.filter(r=>r.type===typeF);
+  if(monthF)recs=recs.filter(r=>r.date?.startsWith(monthF));
+  recs.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const el=document.getElementById('recList');if(!el)return;
+  if(recs.length===0){el.innerHTML='<p style="text-align:center;color:#9ca3af;padding:24px">記録がありません</p>';return;}
+  el.innerHTML=recs.map(r=>{
+    const isInc=r.type==='income';
+    const col=isInc?(IC[r.category]||'#16a34a'):'#dc2626';
+    return'<div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:#f9fafb;border-radius:12px;margin-bottom:8px" class="dark:bg-gray-700">'
+      +'<div style="display:flex;align-items:center;gap:10px;min-width:0">'
+      +'<div style="width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:'+(isInc?'#dcfce7':'#fee2e2')+';flex-shrink:0">'
+      +'<i class="fas '+(isInc?'fa-arrow-down':'fa-arrow-up')+'" style="font-size:14px;color:'+col+'"></i></div>'
+      +'<div style="min-width:0"><p style="font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" class="dark:text-white">'+r.category+'</p>'
+      +'<p style="font-size:11px;color:#9ca3af">'+fmtDate(r.date)+(r.memo?' · '+r.memo:'')+'</p></div></div>'
+      +'<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">'
+      +'<span style="font-weight:700;font-size:14px;color:'+(isInc?'#16a34a':'#dc2626')+'">'+(isInc?'+':'-')+yen(r.amount)+'</span>'
+      +'<button onclick="editRecM(\''+r.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">✏️</button>'
+      +'<button onclick="delRec(\''+r.id+'\')" style="padding:6px;background:none;border:none;cursor:pointer;color:#9ca3af">🗑️</button>'
+      +'</div></div>';
+  }).join('');
+}
+
+function showRecModal(){showRecModalFull(null,null);}
+function showRecModalWithCat(cat){showRecModalFull(null,cat);}
+function editRecM(id){showRecModalFull(id,null);}
+function showRecModalFull(id,prefillCat){
+  document.getElementById('recId').value='';
+  document.querySelectorAll('input[name="recType"]')[1].checked=true;
+  document.getElementById('recDate').value=new Date().toISOString().split('T')[0];
+  document.getElementById('recAmt').value='';document.getElementById('recCur').value='JPY';
+  document.getElementById('recMemo').value='';document.getElementById('recFixed').checked=false;
+  document.getElementById('recModalTitle').textContent='記録を追加';
+  updateRecCats();
+  if(prefillCat){const s=document.getElementById('recCat');if(s)s.value=prefillCat;}
+  if(id){
+    const r=D.records.find(x=>x.id===id);if(!r)return;
+    document.getElementById('recId').value=r.id;
+    document.querySelectorAll('input[name="recType"]').forEach(radio=>{radio.checked=radio.value===r.type;});
+    updateRecTypeBtns();updateRecCats();
+    document.getElementById('recDate').value=r.date?.substring(0,10)||'';
+    document.getElementById('recCat').value=r.category;
+    document.getElementById('recAmt').value=r.amount;document.getElementById('recCur').value=r.currency||'JPY';
+    document.getElementById('recMemo').value=r.memo||'';document.getElementById('recFixed').checked=!!r.is_fixed;
+    document.getElementById('recModalTitle').textContent='記録を編集';
+  }
+  updateRecTypeBtns();
+  const memos=[...new Set(D.records.filter(r=>r.memo).map(r=>r.memo))];
+  const dl=document.getElementById('memoSug');if(dl)dl.innerHTML=memos.map(m=>'<option value="'+m+'">').join('');
+  openM('mRec');
+}
+
+function updateRecTypeBtns(){
+  const v=document.querySelector('input[name="recType"]:checked')?.value||'expense';
+  document.querySelectorAll('.rec-type-btn').forEach(b=>{
+    const sel=b.dataset.val===v;
+    b.style.borderColor=sel?(v==='income'?'#16a34a':'#dc2626'):'#e5e7eb';
+    b.style.background=sel?(v==='income'?'#dcfce7':'#fee2e2'):'';
+  });
+}
+document.addEventListener('click',e=>{if(e.target.closest('input[name="recType"]'))setTimeout(()=>{updateRecTypeBtns();updateRecCats();},0);});
+
+function updateRecCats(){
+  const type=document.querySelector('input[name="recType"]:checked')?.value||'expense';
+  const cats=getCats(type);const sel=document.getElementById('recCat');
+  const prev=sel?.value;if(sel)sel.innerHTML=cats.map(c=>'<option value="'+c.name+'">'+c.name+'</option>').join('');
+  if(prev&&sel)sel.value=prev;
+}
+
+function saveRec(){
+  const u=getUser();const id=document.getElementById('recId').value;
+  const type=document.querySelector('input[name="recType"]:checked')?.value;
+  if(!type){toast('種別を選択してください','warning');return;}
+  const data={user_id:u.id,date:document.getElementById('recDate').value,type,
+    category:document.getElementById('recCat').value,
+    amount:Number(document.getElementById('recAmt').value)||0,
+    currency:document.getElementById('recCur').value,
+    memo:document.getElementById('recMemo').value.trim(),
+    is_fixed:document.getElementById('recFixed').checked};
+  if(!data.date||!data.amount){toast('日付と金額を入力してください','warning');return;}
+  if(id)dbUpd('records',id,{...data,id});else dbAdd('records',data);
+  loadData();renderRec();
+  if(curTab==='income')renderIncome();if(curTab==='expense')renderExpense();
+  closeM('mRec');toast('保存しました','success');
+}
+function delRec(id){confirm2('この記録を削除しますか？',()=>{dbDel('records',id);loadData();renderRec();if(curTab==='income')renderIncome();if(curTab==='expense')renderExpense();toast('削除しました','success');});}
+function clearRecFilter(){document.getElementById('recTypeFilter').value='';document.getElementById('recMonthFilter').value='';renderRec();}
+
+// ================================================================
+// エクスポート
+// ================================================================
+function exportCSVFile(scope){
+  let recs=D.records.filter(r=>!r.is_fixed);
+  if(scope==='month'){const ym=ymStr();recs=recs.filter(r=>r.date?.startsWith(ym));}
+  recs.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const fn='my家計簿_'+(scope==='month'?ymStr():'全期間')+'_'+new Date().toISOString().split('T')[0]+'.csv';
+  const csv=[['日付','種別','カテゴリ','金額','通貨','メモ'].join(','),
+    ...recs.map(r=>[r.date,r.type==='income'?'収入':'支出',r.category,r.amount,r.currency||'JPY',r.memo||''].join(','))].join('\n');
+  const b=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;a.click();URL.revokeObjectURL(a.href);
+  toast('CSVをエクスポートしました','success');
+}
+
+function exportExcel(scope){
+  if(typeof XLSX==='undefined'){toast('XLSXライブラリが読み込まれていません','error');return;}
+  let recs=D.records.filter(r=>!r.is_fixed);
+  if(scope==='month'){const ym=ymStr();recs=recs.filter(r=>r.date?.startsWith(ym));}
+  recs.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const wb=XLSX.utils.book_new();
+  const all=[['日付','種別','カテゴリ','金額','通貨','メモ'],...recs.map(r=>[r.date,r.type==='income'?'収入':'支出',r.category,r.amount,r.currency||'JPY',r.memo||''])];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(all),'全体');
+  ['電気代','ガス代','水道代','食費'].forEach(cat=>{
+    const months=mList(24);
+    const rows=[['年月',cat,'メモ'],...months.map(ym=>{
+      const cr=recs.filter(x=>x.category===cat&&x.date?.startsWith(ym));
+      const amt=cr.reduce((s,x)=>s+(Number(x.amount)||0),0);
+      const memo=cr.map(x=>x.memo||'').filter(Boolean).join('/');
+      return[ymLabel(ym),amt>0?amt:'',memo];
+    }).filter(r=>r[1]!=='')];
+    if(rows.length>1)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),cat);
+  });
+  XLSX.writeFile(wb,'my家計簿_'+(scope==='month'?ymStr():'全期間')+'_'+new Date().toISOString().split('T')[0]+'.xlsx');
+  toast('Excelをエクスポートしました','success');
+}
+
+// ================================================================
+// キー操作
+// ================================================================
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    ['mRec','mAsset','mInv','mDep','mSav','mBudget','mFixed'].forEach(id=>{
+      const m=document.getElementById(id);if(m&&m.style.display!=='none')closeM(id);
+    });
+  }
+});
+
+// ================================================================
+// 起動
+// ================================================================
+initDark();
+updateDarkIcon();
+initApp();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>

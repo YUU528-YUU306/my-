@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>my 家計簿 - ログイン</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#FFD700">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode:'class' }</script>
+  <style>
+    body { font-family:'Noto Sans JP',sans-serif; -webkit-tap-highlight-color:transparent; }
+    .btn-yellow { background:linear-gradient(135deg,#FFD700,#FFC107); color:#1a1a1a; font-weight:700; border-radius:12px; padding:14px; width:100%; font-size:1rem; border:none; cursor:pointer; box-shadow:0 4px 15px rgba(255,193,7,.3); transition:transform .15s; }
+    .btn-yellow:hover { transform:scale(1.01); }
+    .btn-yellow:active { transform:scale(0.97); }
+    .btn-yellow:disabled { opacity:0.6; cursor:not-allowed; transform:none; }
+    .inp { border:2px solid #e5e7eb; border-radius:10px; padding:12px 16px; font-size:16px; width:100%; box-sizing:border-box; transition:border-color .2s; outline:none; background:white; color:#111; }
+    .inp:focus { border-color:#FFD700; box-shadow:0 0 0 3px rgba(255,215,0,.15); }
+    .dark .inp { background:#374151; border-color:#4b5563; color:#fff; }
+    .card { background:white; border-radius:20px; padding:28px; box-shadow:0 4px 24px rgba(0,0,0,.08); }
+    .dark .card { background:#1f2937; }
+    .spinner { width:20px; height:20px; border:2px solid rgba(0,0,0,.2); border-top-color:#1a1a1a; border-radius:50%; animation:spin .8s linear infinite; display:inline-block; vertical-align:middle; margin-right:8px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .err { color:#dc2626; font-size:0.85rem; margin-top:8px; display:none; text-align:center; }
+    .suc { color:#16a34a; font-size:0.85rem; margin-top:8px; display:none; text-align:center; }
+  </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen flex items-center justify-center p-4">
+
+  <div style="width:100%;max-width:420px">
+    <!-- タイトル -->
+    <div style="text-align:center;margin-bottom:28px">
+      <div style="font-size:56px;margin-bottom:8px">📒</div>
+      <h1 style="font-size:26px;font-weight:700;color:#1a1a1a" class="dark:text-white">my 家計簿</h1>
+      <p style="color:#6b7280;font-size:14px;margin-top:4px">シンプルで使いやすい資産管理アプリ</p>
+    </div>
+
+    <!-- ===== ログインフォーム ===== -->
+    <div class="card" id="loginForm">
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:20px" class="dark:text-white">ログイン</h2>
+      <div style="margin-bottom:14px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">メールアドレス</label>
+        <input type="email" id="loginEmail" class="inp" placeholder="example@email.com" autocomplete="email">
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">パスワード</label>
+        <input type="password" id="loginPassword" class="inp" placeholder="パスワード" autocomplete="current-password">
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#6b7280;cursor:pointer">
+          <input type="checkbox" id="rememberMe" checked style="accent-color:#FFD700">
+          ログイン状態を保持
+        </label>
+        <button type="button" onclick="showView('resetForm')" style="font-size:13px;color:#ca8a04;background:none;border:none;cursor:pointer;text-decoration:underline">パスワードを忘れた方</button>
+      </div>
+      <button class="btn-yellow" id="loginBtn" onclick="doLogin()">ログイン</button>
+      <div class="err" id="loginError"></div>
+      <div style="text-align:center;margin-top:20px">
+        <button type="button" onclick="showView('signupForm')" style="font-size:14px;color:#6b7280;background:none;border:none;cursor:pointer">アカウントを作成</button>
+      </div>
+    </div>
+
+    <!-- ===== アカウント作成フォーム ===== -->
+    <div class="card" id="signupForm" style="display:none">
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:20px" class="dark:text-white">アカウント作成</h2>
+      <div style="margin-bottom:14px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">アカウント名</label>
+        <input type="text" id="signupName" class="inp" placeholder="山田太郎" autocomplete="name">
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">メールアドレス</label>
+        <input type="email" id="signupEmail" class="inp" placeholder="example@email.com" autocomplete="email">
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">パスワード（6文字以上）</label>
+        <input type="password" id="signupPassword" class="inp" placeholder="6文字以上" autocomplete="new-password">
+      </div>
+      <div style="margin-bottom:20px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">パスワード（確認用）</label>
+        <input type="password" id="signupPasswordConfirm" class="inp" placeholder="もう一度入力" autocomplete="new-password">
+      </div>
+      <button class="btn-yellow" id="signupBtn" onclick="doSignup()">アカウントを作成</button>
+      <div class="err" id="signupError"></div>
+      <div class="suc" id="signupSuccess"></div>
+      <div style="text-align:center;margin-top:20px">
+        <button type="button" onclick="showView('loginForm')" style="font-size:14px;color:#6b7280;background:none;border:none;cursor:pointer">ログイン画面に戻る</button>
+      </div>
+    </div>
+
+    <!-- ===== パスワードリセット ===== -->
+    <div class="card" id="resetForm" style="display:none">
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:8px" class="dark:text-white">パスワードをリセット</h2>
+      <p style="font-size:13px;color:#6b7280;margin-bottom:20px">登録したメールアドレスを入力してください。</p>
+      <div style="margin-bottom:20px">
+        <label style="font-size:13px;font-weight:500;color:#4b5563;display:block;margin-bottom:6px" class="dark:text-gray-300">メールアドレス</label>
+        <input type="email" id="resetEmail" class="inp" placeholder="example@email.com">
+      </div>
+      <button class="btn-yellow" id="resetBtn" onclick="doReset()">リセットする（デモ）</button>
+      <div class="err" id="resetError"></div>
+      <div class="suc" id="resetSuccess"></div>
+      <div style="text-align:center;margin-top:20px">
+        <button type="button" onclick="showView('loginForm')" style="font-size:14px;color:#6b7280;background:none;border:none;cursor:pointer">ログイン画面に戻る</button>
+      </div>
+    </div>
+
+    <!-- フッター -->
+    <div style="text-align:center;margin-top:16px">
+      <a href="terms.html" target="_blank" style="font-size:12px;color:#9ca3af;margin-right:16px">利用規約</a>
+      <a href="privacy.html" target="_blank" style="font-size:12px;color:#9ca3af">プライバシーポリシー</a>
+    </div>
+  </div>
+
+  <!-- トースト -->
+  <div id="toast" style="position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-20px);background:#1f2937;color:white;padding:12px 24px;border-radius:12px;font-size:14px;font-weight:500;opacity:0;pointer-events:none;z-index:999;transition:all .3s"></div>
+
+  <script>
+    // ===== localStorage ミニDB =====
+    const DB_KEY = 'my-kakeibo_db';
+    const SESSION_KEY = 'my-kakeibo_session';
+
+    function _loadDB() { try { return JSON.parse(localStorage.getItem(DB_KEY)||'{}'); } catch { return {}; } }
+    function _saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+    function _getTable(t) { const db=_loadDB(); if(!db[t]) db[t]=[]; return db[t]; }
+    function _saveTable(t,rows) { const db=_loadDB(); db[t]=rows; _saveDB(db); }
+    function _newId() { return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+    function dbGet(t) { return _getTable(t); }
+    function dbAdd(t,data) { const rows=_getTable(t); const r={...data,id:_newId()}; rows.push(r); _saveTable(t,rows); return r; }
+    function dbUpdate(t,id,data) { const rows=_getTable(t); const i=rows.findIndex(r=>r.id===id); if(i>-1){ rows[i]={...data,id}; _saveTable(t,rows); } }
+
+    // ===== ユーティリティ =====
+    function hashPw(pw) { let h=0; for(let i=0;i<pw.length;i++){h=((h<<5)-h)+pw.charCodeAt(i);h|=0;} return 'h_'+Math.abs(h).toString(16); }
+    function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+
+    function showView(id) {
+      ['loginForm','signupForm','resetForm'].forEach(f => {
+        document.getElementById(f).style.display = f===id ? 'block' : 'none';
+      });
+      // エラー表示をリセット
+      ['loginError','signupError','signupSuccess','resetError','resetSuccess'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+    }
+
+    function showErr(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg; el.style.display = 'block';
+    }
+    function showSuc(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg; el.style.display = 'block';
+    }
+    function showToast(msg, type) {
+      const t = document.getElementById('toast');
+      t.style.background = type==='success'?'#16a34a':type==='error'?'#dc2626':'#1f2937';
+      t.textContent = msg;
+      t.style.opacity = '1'; t.style.transform = 'translateX(-50%) translateY(0)';
+      setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(-50%) translateY(-20px)'; },3000);
+    }
+    function setBtnLoad(id, loading, label) {
+      const btn = document.getElementById(id);
+      btn.disabled = loading;
+      btn.innerHTML = loading ? '<span class="spinner"></span>処理中...' : label;
+    }
+
+    // ===== ログイン =====
+    async function doLogin() {
+      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+      const pw    = document.getElementById('loginPassword').value;
+      document.getElementById('loginError').style.display = 'none';
+
+      if (!validEmail(email)) return showErr('loginError','正しいメールアドレスを入力してください');
+      if (!pw) return showErr('loginError','パスワードを入力してください');
+
+      setBtnLoad('loginBtn', true, 'ログイン');
+      // 非同期処理を安全に実行
+      setTimeout(() => {
+        try {
+          const users = dbGet('users');
+          const user  = users.find(u => u.email===email && u.password_hash===hashPw(pw) && !u.deleted);
+          if (!user) {
+            setBtnLoad('loginBtn', false, 'ログイン');
+            showErr('loginError','メールアドレスまたはパスワードが正しくありません');
+            return;
+          }
+          const remember = document.getElementById('rememberMe').checked;
+          const session  = JSON.stringify({ id:user.id, username:user.username, email:user.email });
+          if (remember) localStorage.setItem(SESSION_KEY, session);
+          else sessionStorage.setItem(SESSION_KEY, session);
+
+          showToast('ログインしました！','success');
+          setTimeout(() => { window.location.href = 'index.html'; }, 700);
+        } catch(e) {
+          console.error(e);
+          setBtnLoad('loginBtn', false, 'ログイン');
+          showErr('loginError','ログインに失敗しました');
+        }
+      }, 100);
+    }
+
+    // ===== アカウント作成 =====
+    async function doSignup() {
+      const name  = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim().toLowerCase();
+      const pw    = document.getElementById('signupPassword').value;
+      const pw2   = document.getElementById('signupPasswordConfirm').value;
+      document.getElementById('signupError').style.display  = 'none';
+      document.getElementById('signupSuccess').style.display = 'none';
+
+      // バリデーション
+      if (!name)               return showErr('signupError','アカウント名を入力してください');
+      if (!validEmail(email))  return showErr('signupError','正しいメールアドレスを入力してください');
+      if (pw.length < 6)       return showErr('signupError','パスワードは6文字以上にしてください');
+      if (pw !== pw2)          return showErr('signupError','パスワードが一致しません');
+
+      setBtnLoad('signupBtn', true, 'アカウントを作成');
+
+      setTimeout(() => {
+        try {
+          const users = dbGet('users');
+          if (users.some(u => u.email===email && !u.deleted)) {
+            setBtnLoad('signupBtn', false, 'アカウントを作成');
+            showErr('signupError','このメールアドレスはすでに登録されています');
+            return;
+          }
+
+          // ユーザー作成
+          const newUser = dbAdd('users', {
+            username:name, email, password_hash:hashPw(pw),
+            created_at:Date.now(), deleted:false
+          });
+
+          // デフォルトデータ初期化
+          initDefaultData(newUser.id);
+
+          setBtnLoad('signupBtn', false, 'アカウントを作成');
+          showSuc('signupSuccess','アカウントを作成しました！ログイン画面に移動します...');
+
+          setTimeout(() => {
+            showView('loginForm');
+            document.getElementById('loginEmail').value = email;
+          }, 2000);
+
+        } catch(e) {
+          console.error(e);
+          setBtnLoad('signupBtn', false, 'アカウントを作成');
+          showErr('signupError','アカウント作成に失敗しました: '+e.message);
+        }
+      }, 100);
+    }
+
+    // ===== パスワードリセット（デモ） =====
+    function doReset() {
+      const email = document.getElementById('resetEmail').value.trim().toLowerCase();
+      document.getElementById('resetError').style.display   = 'none';
+      document.getElementById('resetSuccess').style.display = 'none';
+
+      if (!validEmail(email)) return showErr('resetError','正しいメールアドレスを入力してください');
+
+      setBtnLoad('resetBtn', true, 'リセットする（デモ）');
+      setTimeout(() => {
+        try {
+          const users = dbGet('users');
+          const user  = users.find(u => u.email===email && !u.deleted);
+          if (!user) {
+            showErr('resetError','このメールアドレスの登録が見つかりませんでした');
+          } else {
+            dbUpdate('users', user.id, { ...user, password_hash:hashPw('reset1234') });
+            showSuc('resetSuccess','"reset1234" にリセットしました（デモ機能）');
+          }
+        } catch(e) {
+          showErr('resetError','処理に失敗しました');
+        }
+        setBtnLoad('resetBtn', false, 'リセットする（デモ）');
+      }, 100);
+    }
+
+    // ===== デフォルトデータ初期化 =====
+    function initDefaultData(userId) {
+      const expCats = [
+        {name:'電気代',limit:8000},{name:'ガス代',limit:5000},{name:'水道代',limit:3000},
+        {name:'食費',limit:40000},{name:'外食',limit:20000},{name:'交通費',limit:15000},
+        {name:'日用品',limit:10000},{name:'娯楽・趣味',limit:15000},
+        {name:'医療費',limit:10000},{name:'通信費',limit:10000},{name:'その他',limit:10000}
+      ];
+      const incCats   = ['給与','ボーナス','副業','投資収入','その他収入'];
+      const incCats2 = ['給与','ボーナス','副業','臨時収入','その他収入'];
+      expCats.forEach((c,i) => dbAdd('categories',{user_id:userId,type:'expense',name:c.name,budget_limit:c.limit,sort_order:i}));
+      incCats2.forEach((n,i) => dbAdd('categories',{user_id:userId,type:'income',name:n,budget_limit:null,sort_order:i}));
+      dbAdd('assets',{user_id:userId,name:'現金',amount:0,currency:'JPY',target_ratio:0,sort_order:0,is_cash:true,is_manual:true,is_locked:true});
+      dbAdd('assets',{user_id:userId,name:'その他資産',amount:0,currency:'JPY',target_ratio:0,sort_order:1,is_cash:true,is_manual:true,is_locked:false});
+      dbAdd('stocks',{user_id:userId,name:'NISA口座',asset_type:'nisa',monthly_amount:0,monthly_day:0,current_value:0,total_deposit:0,currency:'JPY'});
+      dbAdd('stocks',{user_id:userId,name:'積立投資',asset_type:'stock',monthly_amount:0,monthly_day:0,current_value:0,total_deposit:0,currency:'JPY'});
+    }
+
+    // ===== 既存セッション確認 =====
+    function checkSession() {
+      try {
+        const s = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+        if (s) { showToast('自動ログインしました','success'); setTimeout(()=>{ window.location.href='index.html'; },600); }
+      } catch {}
+    }
+
+    // ===== ダークモード =====
+    try {
+      const settings = JSON.parse(localStorage.getItem('my-kakeibo_settings')||'{}');
+      if (settings.darkMode === true) document.documentElement.classList.add('dark');
+      else if (settings.darkMode !== false && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.add('dark');
+    } catch {}
+
+    // 初期実行
+    checkSession();
+
+    // Enterキーでログイン
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const visible = ['loginForm','signupForm','resetForm'].find(id => document.getElementById(id).style.display !== 'none');
+        if (visible === 'loginForm')   doLogin();
+        if (visible === 'signupForm')  doSignup();
+        if (visible === 'resetForm')   doReset();
+      }
+    });
+  </script>
+</body>
+</html>
